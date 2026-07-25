@@ -45,6 +45,7 @@ import WarehouseImport from './features/warehouse/ImportGoods';
 import WarehouseExport from './features/warehouse/ExportGoods';
 import WarehouseStockAlerts from './features/warehouse/StockAlerts';
 import DeadStockDashboard from './features/admin/DeadStockDashboard';
+import StockLedger from './features/admin/StockLedger';
 import WarehouseInventoryAudit from './features/warehouse/InventoryAudit';
 import WarehouseReports from './features/warehouse/Reports';
 import WarehouseNotifications from './features/warehouse/Notifications';
@@ -138,6 +139,8 @@ const App: React.FC = () => {
         <Route path="/admin/warehouses" element={<RoleGuard allow={WAREHOUSE_ROLES}><AdminWarehouses /></RoleGuard>} />
         <Route path="/admin/dead-stock-dashboard" element={<RoleGuard allow={ADMIN_ROLES}><DeadStockDashboard /></RoleGuard>} />
         <Route path="/admin/write-off-approval" element={<RoleGuard allow={ADMIN_ROLES}><WriteOffApproval /></RoleGuard>} />
+        <Route path={ROUTE_PATHS.STOCK_LEDGER} element={<RoleGuard allow={ADMIN_ROLES}><StockLedger /></RoleGuard>} />
+        <Route path={ROUTE_PATHS.WAREHOUSE_STOCK_LEDGER} element={<RoleGuard allow={WAREHOUSE_ROLES}><StockLedger /></RoleGuard>} />
 
         {/* Warehouse Management (Admin + Warehouse roles only) */}
         <Route path={ROUTE_PATHS.WAREHOUSE_DASHBOARD} element={<RoleGuard allow={WAREHOUSE_ROLES}><WarehouseDashboard /></RoleGuard>} />

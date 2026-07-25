@@ -133,7 +133,8 @@ namespace BACKEND.Services
                                 if (qtyRemaining <= 0) break;
 
                                 var qtyToDeduct = Math.Min(inv.Quantity, qtyRemaining);
-                                
+                                var qtyBefore = inv.Quantity;
+
                                 // Deduct quantity
                                 inv.Quantity -= qtyToDeduct;
                                 qtyRemaining -= qtyToDeduct;
@@ -149,6 +150,22 @@ namespace BACKEND.Services
                                 };
 
                                 outboundOrder.OutboundLines.Add(outboundLine);
+
+                                // UC011: Ghi StockLedger cho biến động OUTBOUND
+                                _context.StockLedgers.Add(new StockLedger
+                                {
+                                    Skuid = skuId,
+                                    BinId = inv.BinId,
+                                    TxnType = "OUTBOUND",
+                                    Qty = -qtyToDeduct,
+                                    QtyBefore = qtyBefore,
+                                    QtyAfter = qtyBefore - qtyToDeduct,
+                                    RefType = "OutboundOrder",
+                                    RefId = 0, // sẽ cập nhật sau khi SaveChanges ở dưới
+                                    Note = $"Xuất {qtyToDeduct} {skuCode} cho outbound {outboundCode}",
+                                    CreatedBy = outboundOrder.CreatedBy,
+                                    CreatedAt = DateTime.UtcNow
+                                });
 
                                 pickingListItems.Add(new PickingListItemDto
                                 {
@@ -170,6 +187,17 @@ namespace BACKEND.Services
 
                         // 9. Single SaveChangesAsync inside the transaction boundary
                         await _context.SaveChangesAsync();
+
+                        // UC011: Update RefId for StockLedger entries (OutboundId now exists)
+                        if (outboundOrder.OutboundId > 0)
+                        {
+                            foreach (var ledger in _context.StockLedgers.Local
+                                .Where(l => l.RefType == "OutboundOrder" && l.RefId == 0))
+                            {
+                                ledger.RefId = outboundOrder.OutboundId;
+                            }
+                            await _context.SaveChangesAsync();
+                        }
 
                         // 10. Generate QR Code dynamic stream
                         string qrCodeBase64 = string.Empty;

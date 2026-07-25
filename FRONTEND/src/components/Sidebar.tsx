@@ -20,6 +20,7 @@ const menuItems: MenuItem[] = [
   { label: 'AI OCR Scan', icon: 'document_scanner', path: ROUTE_PATHS.WAREHOUSE_AI_OCR, group: 'inventory' },
   { label: 'Audit & Check', icon: 'checklist', path: ROUTE_PATHS.WAREHOUSE_INVENTORY_AUDIT, group: 'inventory' },
   { label: 'Stock Alerts', icon: 'notifications_active', path: ROUTE_PATHS.WAREHOUSE_STOCK_ALERTS, group: 'inventory' },
+  { label: 'Stock Ledger', icon: 'receipt_long', path: ROUTE_PATHS.WAREHOUSE_STOCK_LEDGER, group: 'inventory' },
   { label: 'Write-off', icon: 'delete_sweep', path: ROUTE_PATHS.WAREHOUSE_WRITE_OFF, group: 'inventory' },
   { label: 'Reports', icon: 'assessment', path: ROUTE_PATHS.WAREHOUSE_REPORTS, group: 'inventory' },
 

@@ -32,6 +32,8 @@ export const ROUTE_PATHS = {
   ADMIN_WRITE_OFF_APPROVAL: '/admin/write-off-approval',
   WAREHOUSE_GATE_CHECKOUT: '/warehouse/gate-checkout',
   WAREHOUSE_QR_SCANNER: '/warehouse/qr-scanner',
+  STOCK_LEDGER: '/admin/stock-ledger',
+  WAREHOUSE_STOCK_LEDGER: '/warehouse/stock-ledger',
 };
 // Routes configuration
 // Define your application routes here using React Router
