@@ -646,7 +646,7 @@ Author: Lê Quốc Hùng (DE180096)
 | 6 | UC020: Confirm Check-out & Exit Gate Control | Completed | GateCheckoutDashboard.tsx, GateController.cs, GateService.cs | Hoàn thành hệ thống check-out giao dịch nguyên tử, giải phóng Dock, ghi nhận logs, và thiết kế hoạt họa mô phỏng SVG Barrier Gate |
 | 7 | UC021: Quản lý Danh sách Đen Phương tiện & Tài xế | Completed | VehiclesTab.tsx, DispatchersTab.tsx, GateCheckoutDashboard.tsx, VehicleService.cs, DriverService.cs, GateController.cs | Triển khai blacklist/whitelist không thay đổi schema DB, guard clause nguyên tử tại gate check-in, 403 alarm modal đỏ trên frontend, và sửa UI contrast toàn bộ Dispatcher Dashboard |
 | 8 | UC054: Quản lý Danh mục dùng chung (Shared Master Data) | Completed | MasterDataManagement.tsx, MasterDataController.cs, MasterCategoryDTOs.cs, App.tsx, AdminSidebar.tsx | Hoàn thành API & UI quản lý danh mục dùng chung (UOM, Cargo, VehicleType, Region, ServiceType) kèm bảo vệ read-only cho trạng thái hệ thống, 0 schema change, 0 migration. |
-
+| 9 | UC022: Phân công Tài xế & Mô phỏng Đồng bộ GPS | Completed | AssignDispatcherTab.tsx, OrdersTab.tsx, BookingService.cs, BookingsController.cs | Hoàn thành backend API và giao diện frontend gán tài xế/xe vào booking, tích hợp GPS Stepper mô phỏng tiến trình 4 chặng di chuyển (check-in, loading, unloading, check-out) lưu vết bất biến. |
 
 ---
 
@@ -740,4 +740,23 @@ Sinh viên/nhóm cam kết rằng nội dung changelog phản ánh đúng các t
 - Commit: 2a606a (64 files changed, +14,588 / -1,508).
 - Cần chạy runtime test (dotnet ef database update, 
 pm run dev) để verify UI/API.
+
+---
+
+## [2026-07-25]
+Author: Lê Quốc Hùng (DE180096)
+
+### Added
+- Feature: Triển khai "UC022 - Driver Assignment & GPS Synchronization Simulation" (Phân công Tài xế & Mô phỏng Đồng bộ GPS).
+- Backend:
+  - Bổ sung endpoint `PUT /api/bookings/{bookingId}/assign-driver` và `POST /api/bookings/{bookingId}/simulate-gps` để gán driver/xe & mô phỏng GPS.
+  - Cập nhật service `BookingService` để tích hợp logic kiểm soát xe/tài xế blacklist và ngăn gán trùng lặp.
+  - Map thông tin `BookingId` và timeline trạng thái di chuyển từ vết sự kiện trong `DispatcherOrderDto`.
+- Frontend:
+  - `AssignDispatcherTab.tsx`: Kết nối API thực tế, hiển thị danh sách tài xế & xe sẵn sàng và gửi API phân công.
+  - `OrdersTab.tsx`: Bổ sung bảng điều khiển GPS Stepper mô phỏng tuần tự 4 chặng checkpoint và tải lại timeline/thông tin chuyến xe động.
+
+### Verification
+- `dotnet build`: Build thành công (0 error).
+- `npm run build`: Build biên dịch TypeScript và đóng gói Vite thành công (0 error).
 

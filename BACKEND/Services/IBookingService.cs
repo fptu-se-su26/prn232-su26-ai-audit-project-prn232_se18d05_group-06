@@ -11,5 +11,8 @@ namespace BACKEND.Services
         Task<List<AvailableSlotsResponseDto>> GetAvailableSlotsAsync(int warehouseId, DateTime date);
         Task<BookingResponseDto> CreateBookingAsync(CreateBookingRequestDto dto);
         Task<List<DispatcherOrderDto>> GetDispatcherOrdersAsync();
+        Task<bool> AssignDriverAndVehicleAsync(int bookingId, int driverId, int vehicleId);
+        Task<bool> SimulateGpsAsync(int bookingId, string eventType);
     }
 }
+

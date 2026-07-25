@@ -110,7 +110,33 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ searchQuery, setToastMessa
   const [dateFilter, setDateFilter] = useState<'all' | 'today'>('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  
+  const [simulating, setSimulating] = useState(false);
+
+  const handleTriggerSimulation = async (eventName: string) => {
+    if (!selectedRegistryOrder) return;
+    const bookingId = (selectedRegistryOrder as any).bookingId;
+    if (!bookingId) {
+      setToastMessage("Đơn hàng này không có mã đặt lịch thực tế.");
+      return;
+    }
+    setSimulating(true);
+    try {
+      await api.post(`/bookings/${bookingId}/simulate-gps`, { event: eventName });
+      setToastMessage(`Đã mô phỏng sự kiện ${eventName} thành công!`);
+      const response = await api.get('/bookings/dispatcher-orders');
+      setOrders(response.data);
+      const updatedOrder = response.data.find((o: any) => o.id === selectedRegistryOrder.id);
+      if (updatedOrder) {
+        setSelectedRegistryOrder(updatedOrder);
+      }
+    } catch (err: any) {
+      console.error(err);
+      setToastMessage(err.response?.data?.message || err.response?.data || err.message || "Lỗi mô phỏng GPS");
+    } finally {
+      setSimulating(false);
+    }
+  };
+
   const ITEMS_PER_PAGE = 7;
 
   useEffect(() => {
@@ -219,13 +245,13 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ searchQuery, setToastMessa
       today.setHours(0, 0, 0, 0);
       const tomorrow = new Date(today);
       tomorrow.setDate(tomorrow.getDate() + 1);
-      
+
       // Lọc theo ngày lịch trình (bookingDate hoặc timeRange)
       if (order.bookingDate) {
         const bookingDate = new Date(order.bookingDate);
         return bookingDate >= today && bookingDate < tomorrow;
       }
-      
+
       // Nếu không có bookingDate, thử lấy từ timeRange hoặc eta
       if (order.timeRange) {
         const timeRangeDate = new Date(order.timeRange);
@@ -233,7 +259,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ searchQuery, setToastMessa
           return timeRangeDate >= today && timeRangeDate < tomorrow;
         }
       }
-      
+
       return false;
     }
     return true;
@@ -333,9 +359,8 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ searchQuery, setToastMessa
                         setStatusFilter(filter.key);
                         setShowFilterDropdown(false);
                       }}
-                      className={`w-full text-left px-4 py-2 text-xs font-semibold transition-colors hover:bg-primary-container/20 hover:text-slate-950 ${
-                        statusFilter === filter.key ? 'text-slate-950 bg-primary-container/10 border-l-2 border-primary' : 'text-slate-950'
-                      }`}
+                      className={`w-full text-left px-4 py-2 text-xs font-semibold transition-colors hover:bg-primary-container/20 hover:text-slate-950 ${statusFilter === filter.key ? 'text-slate-950 bg-primary-container/10 border-l-2 border-primary' : 'text-slate-950'
+                        }`}
                     >
                       {filter.label}
                     </button>
@@ -345,7 +370,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ searchQuery, setToastMessa
             )}
           </div>
 
-          <button 
+          <button
             onClick={() => setDateFilter(dateFilter === 'today' ? 'all' : 'today')}
             className={`bg-surface-container-high border border-outline-variant/30 text-slate-950 px-4 py-2 rounded-lg font-body-md text-body-md flex items-center gap-2 hover:bg-surface-variant/50 transition-colors select-none ${dateFilter === 'today' ? 'bg-primary-container text-slate-950' : ''}`}
           >
@@ -413,9 +438,8 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ searchQuery, setToastMessa
                     <tr
                       key={order.id}
                       onClick={() => setSelectedRegistryOrder(order)}
-                      className={`transition-colors cursor-pointer group hover:bg-blue-50/50 ${
-                        isSelected ? 'bg-blue-50 border-l-4 border-blue-500' : 'border-l-4 border-transparent'
-                      }`}
+                      className={`transition-colors cursor-pointer group hover:bg-blue-50/50 ${isSelected ? 'bg-blue-50 border-l-4 border-blue-500' : 'border-l-4 border-transparent'
+                        }`}
                     >
                       <td className="p-4 font-bold text-slate-950 group-hover:text-blue-700 transition-colors">
                         {order.id}
@@ -452,9 +476,8 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ searchQuery, setToastMessa
           <button
             onClick={() => currentPage > 1 && setCurrentPage(currentPage - 1)}
             disabled={currentPage === 1}
-            className={`flex items-center gap-1 text-sm transition-colors font-medium ${
-              currentPage === 1 ? 'text-slate-300 cursor-not-allowed' : 'text-slate-950 hover:text-slate-950'
-            }`}
+            className={`flex items-center gap-1 text-sm transition-colors font-medium ${currentPage === 1 ? 'text-slate-300 cursor-not-allowed' : 'text-slate-950 hover:text-slate-950'
+              }`}
           >
             <span className="material-symbols-outlined text-[18px]">chevron_left</span> Trước
           </button>
@@ -463,9 +486,8 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ searchQuery, setToastMessa
               <button
                 key={idx}
                 onClick={() => setCurrentPage(idx + 1)}
-                className={`w-8 h-8 rounded font-bold flex items-center justify-center text-sm transition-colors ${
-                  currentPage === idx + 1 ? 'bg-blue-600 text-slate-950 shadow-md' : 'border border-slate-200 text-slate-950 hover:bg-slate-50'
-                }`}
+                className={`w-8 h-8 rounded font-bold flex items-center justify-center text-sm transition-colors ${currentPage === idx + 1 ? 'bg-blue-600 text-slate-950 shadow-md' : 'border border-slate-200 text-slate-950 hover:bg-slate-50'
+                  }`}
               >
                 {idx + 1}
               </button>
@@ -474,9 +496,8 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ searchQuery, setToastMessa
           <button
             onClick={() => currentPage < totalPages && setCurrentPage(currentPage + 1)}
             disabled={currentPage === totalPages}
-            className={`flex items-center gap-1 text-sm transition-colors font-medium ${
-              currentPage === totalPages ? 'text-slate-300 cursor-not-allowed' : 'text-slate-950 hover:text-slate-950'
-            }`}
+            className={`flex items-center gap-1 text-sm transition-colors font-medium ${currentPage === totalPages ? 'text-slate-300 cursor-not-allowed' : 'text-slate-950 hover:text-slate-950'
+              }`}
           >
             Sau <span className="material-symbols-outlined text-[18px]">chevron_right</span>
           </button>
@@ -530,12 +551,12 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ searchQuery, setToastMessa
               <div className="absolute inset-0 z-10">
                 <svg className="w-full h-full" preserveAspectRatio="none" viewBox="0 0 100 100">
                   <path
-                     className="opacity-70"
-                     d="M 20,80 Q 40,20 80,40"
-                     fill="none"
-                     stroke="#4cd7f6"
-                     strokeDasharray="4,4"
-                     strokeWidth="2"
+                    className="opacity-70"
+                    d="M 20,80 Q 40,20 80,40"
+                    fill="none"
+                    stroke="#4cd7f6"
+                    strokeDasharray="4,4"
+                    strokeWidth="2"
                   ></path>
                   <circle cx="20" cy="80" fill="#8d90a0" r="4"></circle>
                   <circle
@@ -555,37 +576,108 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({ searchQuery, setToastMessa
                 <p className="text-[11px] text-slate-950 uppercase tracking-wider mb-1 font-bold">Tài xế</p>
                 <p className="text-sm text-slate-950 font-medium flex items-center gap-2">
                   <span className="material-symbols-outlined text-[16px] text-slate-950">person</span>
-                  {selectedRegistryOrder.driverName === 'Unassigned' ? 'Chưa phân công' : selectedRegistryOrder.driverName}
+                  {selectedRegistryOrder.driverName === 'Unassigned' || selectedRegistryOrder.driverName === 'Chưa phân công' ? 'Chưa phân công' : selectedRegistryOrder.driverName}
                 </p>
               </div>
               <div className="bg-surface-container-low/50 p-3 rounded border border-outline-variant/10">
                 <p className="text-[11px] text-slate-950 uppercase tracking-wider mb-1 font-bold">Phương tiện</p>
                 <p className="text-sm text-slate-950 font-medium flex items-center gap-2">
                   <span className="material-symbols-outlined text-[16px] text-slate-950">local_shipping</span>
-                  {selectedRegistryOrder.vehicle === 'Pending Scheduling' ? 'Đang lên lịch' : selectedRegistryOrder.vehicle}
+                  {selectedRegistryOrder.vehicle === 'Pending Scheduling' || selectedRegistryOrder.vehicle === 'Chờ lên lịch' || selectedRegistryOrder.vehicle === 'Chưa có xe' ? 'Chưa có xe' : selectedRegistryOrder.vehicle}
                 </p>
               </div>
             </div>
+
+            {selectedRegistryOrder.driverName !== 'Chưa phân công' && selectedRegistryOrder.driverName !== 'Unassigned' && (
+              (() => {
+                const hasCheckIn = selectedRegistryOrder.timeline?.some(t => t.title.includes("Check-In")) || false;
+                const hasLoad = selectedRegistryOrder.timeline?.some(t => t.title.includes("Load")) || false;
+                const hasUnload = selectedRegistryOrder.timeline?.some(t => t.title.includes("Unload")) || false;
+                const hasCheckOut = selectedRegistryOrder.timeline?.some(t => t.title.includes("Check-Out")) || false;
+
+                return (
+                  <div className="bg-slate-100 p-4 rounded-xl border border-blue-500/20 space-y-3">
+                    <div className="flex justify-between items-center">
+                      <h4 className="text-xs font-bold text-blue-600 uppercase tracking-wider flex items-center gap-1.5 select-none">
+                        <span className="material-symbols-outlined text-[16px] animate-pulse">radar</span>
+                        Mô phỏng Định vị GPS
+                      </h4>
+                      {simulating && <span className="material-symbols-outlined animate-spin text-[14px] text-blue-600">sync</span>}
+                    </div>
+                    <div className="grid grid-cols-4 gap-1 select-none">
+                      {/* Step 1: CheckIn */}
+                      <button
+                        onClick={() => handleTriggerSimulation('CHECK_IN')}
+                        disabled={simulating || hasCheckIn}
+                        className={`py-1.5 px-1 text-[10px] font-bold rounded text-center transition-all ${hasCheckIn
+                            ? 'bg-blue-600/30 text-blue-800 border border-blue-500/20 cursor-not-allowed'
+                            : 'bg-blue-600 text-white hover:bg-blue-500 active:scale-95 shadow'
+                          }`}
+                      >
+                        Vào cổng
+                      </button>
+                      {/* Step 2: Loading */}
+                      <button
+                        onClick={() => handleTriggerSimulation('LOADING')}
+                        disabled={simulating || !hasCheckIn || hasLoad}
+                        className={`py-1.5 px-1 text-[10px] font-bold rounded text-center transition-all ${hasLoad
+                            ? 'bg-blue-600/30 text-blue-800 border border-blue-500/20 cursor-not-allowed'
+                            : !hasCheckIn
+                              ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                              : 'bg-blue-600 text-white hover:bg-blue-500 active:scale-95 shadow'
+                          }`}
+                      >
+                        Lên hàng
+                      </button>
+                      {/* Step 3: Unloading */}
+                      <button
+                        onClick={() => handleTriggerSimulation('UNLOADING')}
+                        disabled={simulating || !hasLoad || hasUnload}
+                        className={`py-1.5 px-1 text-[10px] font-bold rounded text-center transition-all ${hasUnload
+                            ? 'bg-blue-600/30 text-blue-800 border border-blue-500/20 cursor-not-allowed'
+                            : !hasLoad
+                              ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                              : 'bg-blue-600 text-white hover:bg-blue-500 active:scale-95 shadow'
+                          }`}
+                      >
+                        Xuống hàng
+                      </button>
+                      {/* Step 4: CheckOut */}
+                      <button
+                        onClick={() => handleTriggerSimulation('CHECK_OUT')}
+                        disabled={simulating || !hasUnload || hasCheckOut}
+                        className={`py-1.5 px-1 text-[10px] font-bold rounded text-center transition-all ${hasCheckOut
+                            ? 'bg-blue-600/30 text-blue-800 border border-blue-500/20 cursor-not-allowed'
+                            : !hasUnload
+                              ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                              : 'bg-blue-600 text-white hover:bg-blue-500 active:scale-95 shadow'
+                          }`}
+                      >
+                        Ra cổng
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()
+            )}
 
             <div>
               <h4 className="font-headline-sm text-sm text-slate-950 font-semibold mb-4">Lịch trình Theo dõi</h4>
               <div className="relative pl-4 space-y-6 border-l-2 border-outline-variant/30 ml-2">
                 {selectedRegistryOrder.timeline && selectedRegistryOrder.timeline.map((point, idx) => (
                   <div key={idx} className="relative">
-                    <div className={`absolute -left-[21px] top-1.5 w-2.5 h-2.5 rounded-full ${
-                      point.active
+                    <div className={`absolute -left-[21px] top-1.5 w-2.5 h-2.5 rounded-full ${point.active
                         ? selectedRegistryOrder.status === 'delayed'
                           ? 'bg-error shadow-[0_0_8px_#ffdad6]'
                           : 'bg-secondary shadow-[0_0_8px_#4cd7f6]'
                         : 'bg-surface-container-high border-2 border-outline-variant'
-                    }`}></div>
-                    <p className={`text-sm font-semibold ${
-                      point.active
+                      }`}></div>
+                    <p className={`text-sm font-semibold ${point.active
                         ? selectedRegistryOrder.status === 'delayed'
                           ? 'text-slate-950'
                           : 'text-slate-950'
                         : 'text-slate-950'
-                    }`}>
+                      }`}>
                       {point.title === 'Order Received' ? 'Đã nhận đơn hàng' : point.title === 'Order Assigned to TRK-442' ? 'Đã phân đơn cho TRK-442' : point.title === 'Order Assigned to TRK-201' ? 'Đã phân đơn cho TRK-201' : point.title === 'Order Assigned to VAN-019' ? 'Đã phân đơn cho VAN-019' : point.title === 'Departed Sorting Facility Node 2' ? 'Đã xuất trạm phân loại Node 2' : point.title === 'Departed sorting hub A' ? 'Đã xuất trạm phân loại A' : point.title === 'Departed regional hub' ? 'Đã xuất kho khu vực' : point.title === 'In Transit - Sector 7 Checkpoint' ? 'Đang di chuyển - Trạm gác Sector 7' : point.title === 'In Transit - Downtown Highway' ? 'Đang di chuyển - Đường cao tốc nội đô' : point.title === 'In Transit - Highway East' ? 'Đang di chuyển - Đường cao tốc phía Đông' : point.title === 'Stuck in Traffic: City Center' ? 'Bị kẹt xe: Trung tâm thành phố' : point.title === 'Delivered successfully' ? 'Giao hàng thành công' : point.title}
                     </p>
                     <p className="text-[11px] text-slate-950 mt-0.5">{point.timestamp}</p>

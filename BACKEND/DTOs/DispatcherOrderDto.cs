@@ -5,6 +5,7 @@ namespace BACKEND.DTOs
     public class DispatcherOrderDto
     {
         public string Id { get; set; } = string.Empty;
+        public int BookingId { get; set; }
         public string Customer { get; set; } = string.Empty;
         public string Destination { get; set; } = string.Empty;
         public string DriverName { get; set; } = string.Empty;

@@ -11,6 +11,10 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 
+builder.Configuration
+    .AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true)
+    .AddEnvironmentVariables();
+
 // Add services to the container.
 // ReferenceHandler.IgnoreCycles prevents System.Text.Json from throwing on EF
 // circular navigation property chains (e.g. OutboundOrder <-> OutboundLines).

@@ -167,17 +167,46 @@ public partial class SmartLogAiContext : DbContext
 
     private string GetConnectionString()
     {
+        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var basePath = ResolveConfigBasePath();
+
         IConfiguration configuration = new ConfigurationBuilder()
-            .SetBasePath(Directory.GetCurrentDirectory())
+            .SetBasePath(basePath)
             .AddJsonFile("appsettings.json", true, true)
-            .AddJsonFile("appsettings.Development.json", true, true)
+            .AddJsonFile($"appsettings.{environment}.json", true, true)
+            .AddJsonFile("appsettings.Local.json", true, true)
+            .AddEnvironmentVariables()
             .Build();
         return configuration["ConnectionStrings:DefaultConnection"] ?? throw new InvalidOperationException("Connection string not found");
     }
 
+    private static string ResolveConfigBasePath()
+    {
+        var currentDirectory = new DirectoryInfo(Directory.GetCurrentDirectory());
+
+        for (var directory = currentDirectory; directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "appsettings.json")))
+            {
+                return directory.FullName;
+            }
+
+            var backendDirectory = Path.Combine(directory.FullName, "BACKEND");
+            if (File.Exists(Path.Combine(backendDirectory, "appsettings.json")))
+            {
+                return backendDirectory;
+            }
+        }
+
+        return AppContext.BaseDirectory;
+    }
+
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
-        optionsBuilder.UseSqlServer(GetConnectionString());
+        if (!optionsBuilder.IsConfigured)
+        {
+            optionsBuilder.UseSqlServer(GetConnectionString());
+        }
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

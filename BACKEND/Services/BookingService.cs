@@ -13,11 +13,13 @@ namespace BACKEND.Services
     {
         private readonly SmartLogAiContext _context;
         private readonly IEmailService _emailService;
+        private readonly ITrackingService _trackingService;
 
-        public BookingService(SmartLogAiContext context, IEmailService emailService)
+        public BookingService(SmartLogAiContext context, IEmailService emailService, ITrackingService trackingService)
         {
             _context = context;
             _emailService = emailService;
+            _trackingService = trackingService;
         }
 
         private async Task EnsureDocksSeededAsync()
@@ -305,6 +307,8 @@ namespace BACKEND.Services
             var bookings = await _context.SlotBookings
                 .Include(sb => sb.Vehicle)
                     .ThenInclude(v => v.DefaultDriver)
+                .Include(sb => sb.Vehicle)
+                    .ThenInclude(v => v.VehicleEvents)
                 .Include(sb => sb.Dock)
                 .Include(sb => sb.Warehouse)
                 .Include(sb => sb.Driver)
@@ -319,12 +323,80 @@ namespace BACKEND.Services
 
             foreach (var booking in bookings)
             {
-                // Status logic based on CheckIn/CheckOut
-                var status = booking.CheckOutAt.HasValue ? "delivered"
-                    : booking.CheckInAt.HasValue ? "transit"
-                    : booking.Status == "CONFIRMED" ? "approaching"
-                    : booking.Status == "COMPLETED" ? "delivered"
-                    : "approaching";
+                // Dynamic timeline and status representation from simulated events
+                var timeline = new List<TimelineDto>();
+                VehicleEvent? latestEvent = null;
+
+                if (booking.VehicleId.HasValue && booking.Vehicle?.VehicleEvents != null)
+                {
+                    var events = booking.Vehicle.VehicleEvents
+                        .Where(e => e.EventTime >= (booking.CreatedAt ?? DateTime.MinValue))
+                        .OrderByDescending(e => e.EventTime)
+                        .ToList();
+
+                    latestEvent = events.FirstOrDefault();
+
+                    foreach (var ev in events)
+                    {
+                        string eventTitle = ev.EventType switch
+                        {
+                            "CheckIn" => "Đã vào cổng (Check-In)",
+                            "Load" => "Đang lên hàng (Load)",
+                            "Unload" => "Đang xuống hàng (Unload)",
+                            "CheckOut" => "Đã ra cổng (Check-Out)",
+                            _ => ev.EventType
+                        };
+                        timeline.Add(new TimelineDto
+                        {
+                            Title = $"{eventTitle}{(string.IsNullOrEmpty(ev.Remarks) ? "" : " - " + ev.Remarks)}",
+                            Timestamp = ev.EventTime.ToString("dd/MM/yyyy HH:mm"),
+                            Active = ev == events.First()
+                        });
+                    }
+                }
+
+                timeline.Add(new TimelineDto
+                {
+                    Title = $"Đã đặt lịch: {booking.BookingCode}",
+                    Timestamp = booking.CreatedAt?.ToString("dd/MM/yyyy HH:mm") ?? "Unknown",
+                    Active = timeline.Count == 0
+                });
+
+                // Status logic based on simulated events or fallback
+                var status = "approaching";
+                if (latestEvent != null)
+                {
+                    status = latestEvent.EventType switch
+                    {
+                        "CheckOut" => "delivered",
+                        "CheckIn" => "transit",
+                        "Load" => "transit",
+                        "Unload" => "transit",
+                        _ => "approaching"
+                    };
+                }
+                else
+                {
+                    status = booking.CheckOutAt.HasValue ? "delivered"
+                        : booking.CheckInAt.HasValue ? "transit"
+                        : booking.Status == "CONFIRMED" ? "approaching"
+                        : booking.Status == "COMPLETED" ? "delivered"
+                        : "approaching";
+                }
+
+                // Simulated GPS coordinates progression
+                var coordinates = new CoordinatesDto { X = 20, Y = 80 }; // Default starting point
+                if (latestEvent != null)
+                {
+                    coordinates = latestEvent.EventType switch
+                    {
+                        "CheckIn" => new CoordinatesDto { X = 60, Y = 35 },
+                        "Load" => new CoordinatesDto { X = 80, Y = 40 },
+                        "Unload" => new CoordinatesDto { X = 80, Y = 40 },
+                        "CheckOut" => new CoordinatesDto { X = 90, Y = 10 },
+                        _ => coordinates
+                    };
+                }
 
                 var driverName = booking.Vehicle?.DefaultDriver?.FullName ?? booking.Driver?.FullName ?? "Chưa phân công";
                 var driverAvatar = string.IsNullOrWhiteSpace(driverName) || driverName == "Chưa phân công"
@@ -350,6 +422,7 @@ namespace BACKEND.Services
                 result.Add(new DispatcherOrderDto
                 {
                     Id = booking.BookingCode ?? $"#ORD-{booking.BookingId}",
+                    BookingId = booking.BookingId,
                     Customer = booking.Customer?.CompanyName ?? booking.Warehouse?.WarehouseName ?? "Unknown",
                     Destination = booking.Dock?.DockName ?? "Unknown Dock",
                     DriverName = driverName,
@@ -359,16 +432,8 @@ namespace BACKEND.Services
                     Status = status,
                     Priority = "normal",
                     Location = booking.Dock?.DockName ?? "Unknown",
-                    Coordinates = new CoordinatesDto { X = 50, Y = 50 },
-                    Timeline = new[]
-                    {
-                        new TimelineDto
-                        {
-                            Title = $"Đã đặt lịch: {booking.BookingCode}",
-                            Timestamp = booking.CreatedAt?.ToString("dd/MM/yyyy HH:mm") ?? "Unknown",
-                            Active = true
-                        }
-                    },
+                    Coordinates = coordinates,
+                    Timeline = timeline.ToArray(),
                     BookingDate = booking.ScheduledDate.ToDateTime(TimeOnly.MinValue),
                     TimeRange = $"{booking.ScheduledStart:HH:mm} - {booking.ScheduledEnd:HH:mm}",
                     RecipientEmail = recipientEmail
@@ -376,6 +441,110 @@ namespace BACKEND.Services
             }
 
             return result;
+        }
+
+        public async Task<bool> AssignDriverAndVehicleAsync(int bookingId, int driverId, int vehicleId)
+        {
+            var booking = await _context.SlotBookings.FindAsync(bookingId);
+            if (booking == null)
+            {
+                throw new KeyNotFoundException($"Booking with ID {bookingId} not found.");
+            }
+
+            var driver = await _context.Drivers.FindAsync(driverId);
+            if (driver == null)
+            {
+                throw new KeyNotFoundException($"Driver with ID {driverId} not found.");
+            }
+
+            var vehicle = await _context.Vehicles.FindAsync(vehicleId);
+            if (vehicle == null)
+            {
+                throw new KeyNotFoundException($"Vehicle with ID {vehicleId} not found.");
+            }
+
+            if (driver.IsActive == false)
+            {
+                throw new InvalidOperationException($"Driver {driver.FullName} is inactive.");
+            }
+
+            if (vehicle.Status != "ACTIVE")
+            {
+                throw new InvalidOperationException($"Vehicle {vehicle.TruckPlate} is inactive (Status: {vehicle.Status}).");
+            }
+
+            if (driver.IsBlacklisted == true)
+            {
+                throw new InvalidOperationException($"Driver {driver.FullName} is blacklisted.");
+            }
+
+            if (vehicle.IsBlacklisted == true)
+            {
+                throw new InvalidOperationException($"Vehicle {vehicle.TruckPlate} is blacklisted.");
+            }
+
+            // Check if driver is already assigned to another active booking
+            var driverBusy = await _context.SlotBookings.AnyAsync(sb =>
+                sb.DriverId == driverId &&
+                sb.Status != "CANCELLED" &&
+                sb.Status != "COMPLETED" &&
+                sb.BookingId != bookingId);
+
+            if (driverBusy)
+            {
+                throw new InvalidOperationException($"Driver {driver.FullName} is already assigned to another active booking.");
+            }
+
+            // Check if vehicle is already assigned to another active booking
+            var vehicleBusy = await _context.SlotBookings.AnyAsync(sb =>
+                sb.VehicleId == vehicleId &&
+                sb.Status != "CANCELLED" &&
+                sb.Status != "COMPLETED" &&
+                sb.BookingId != bookingId);
+
+            if (vehicleBusy)
+            {
+                throw new InvalidOperationException($"Vehicle {vehicle.TruckPlate} is already assigned to another active booking.");
+            }
+
+            booking.DriverId = driverId;
+            booking.VehicleId = vehicleId;
+
+            await _context.SaveChangesAsync();
+            return true;
+        }
+
+        public async Task<bool> SimulateGpsAsync(int bookingId, string eventType)
+        {
+            var booking = await _context.SlotBookings.FindAsync(bookingId);
+            if (booking == null)
+            {
+                throw new KeyNotFoundException($"Booking with ID {bookingId} not found.");
+            }
+
+            if (!booking.VehicleId.HasValue)
+            {
+                throw new InvalidOperationException("Please assign a vehicle to this booking before simulating GPS progress.");
+            }
+
+            string mappedType = eventType.ToUpper() switch
+            {
+                "CHECK_IN" => "CheckIn",
+                "LOADING" => "Load",
+                "UNLOADING" => "Unload",
+                "CHECK_OUT" => "CheckOut",
+                _ => throw new ArgumentException($"Unsupported event type: {eventType}. Supported: CHECK_IN, LOADING, UNLOADING, CHECK_OUT")
+            };
+
+            var createDto = new CreateVehicleEventDto
+            {
+                VehicleId = booking.VehicleId.Value,
+                EventType = mappedType,
+                Remarks = $"Simulated GPS step {eventType} for Booking: {booking.BookingCode ?? booking.BookingId.ToString()}"
+            };
+
+            await _trackingService.LogEventAsync(createDto);
+            return true;
         }
     }
 }
