@@ -32,9 +32,20 @@ export const uploadReconciliationFile = async (formData: FormData): Promise<{ bl
     },
     responseType: 'blob', // Important for file download
   });
-  
+
   const criticalCountStr = response.headers['x-critical-alerts-count'];
   const criticalCount = criticalCountStr ? parseInt(criticalCountStr, 10) : 0;
-  
+
   return { blob: response.data, criticalCount };
 };
+
+export const assignDriverAndVehicle = async (bookingId: number, driverId: number, vehicleId: number) => {
+  const response = await api.put(`/bookings/${bookingId}/assign-driver`, { driverId, vehicleId });
+  return response.data;
+};
+
+export const simulateGpsStep = async (bookingId: number, event: string) => {
+  const response = await api.post(`/bookings/${bookingId}/simulate-gps`, { event });
+  return response.data;
+};
+

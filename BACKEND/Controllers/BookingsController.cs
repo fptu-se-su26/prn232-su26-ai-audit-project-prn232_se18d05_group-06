@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using BACKEND.DTOs;
 using BACKEND.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace BACKEND.Controllers
 {
@@ -107,5 +108,86 @@ namespace BACKEND.Controllers
                 return StatusCode(500, $"Lỗi hệ thống: {ex.Message}");
             }
         }
+
+        // PUT: api/bookings/{bookingId}/assign-driver
+        [HttpPut("{bookingId:int}/assign-driver")]
+        [Authorize(Roles = "DISPATCHER,ADMIN")]
+        public async Task<IActionResult> AssignDriver(int bookingId, [FromBody] AssignDriverRequestDto request)
+        {
+            if (request == null)
+            {
+                return BadRequest("Dữ liệu yêu cầu trống.");
+            }
+
+            try
+            {
+                var success = await _bookingService.AssignDriverAndVehicleAsync(bookingId, request.DriverId, request.VehicleId);
+                if (success)
+                {
+                    return Ok(new { Message = "Phân công tài xế và phương tiện thành công." });
+                }
+                return BadRequest("Phân công thất bại.");
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Lỗi hệ thống: {ex.Message}");
+            }
+        }
+
+        // POST: api/bookings/{bookingId}/simulate-gps
+        [HttpPost("{bookingId:int}/simulate-gps")]
+        [Authorize(Roles = "DISPATCHER,ADMIN")]
+        public async Task<IActionResult> SimulateGps(int bookingId, [FromBody] SimulateGpsRequestDto request)
+        {
+            if (request == null || string.IsNullOrWhiteSpace(request.Event))
+            {
+                return BadRequest("Dữ liệu yêu cầu trống hoặc thiếu sự kiện.");
+            }
+
+            try
+            {
+                var success = await _bookingService.SimulateGpsAsync(bookingId, request.Event);
+                if (success)
+                {
+                    return Ok(new { Message = $"Ghi nhận sự kiện mô phỏng GPS {request.Event} thành công." });
+                }
+                return BadRequest("Mô phỏng thất bại.");
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Lỗi hệ thống: {ex.Message}");
+            }
+        }
+    }
+
+    public class AssignDriverRequestDto
+    {
+        public int DriverId { get; set; }
+        public int VehicleId { get; set; }
+    }
+
+    public class SimulateGpsRequestDto
+    {
+        public string Event { get; set; } = string.Empty;
     }
 }
