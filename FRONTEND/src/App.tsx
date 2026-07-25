@@ -50,6 +50,8 @@ import WarehouseReports from './features/warehouse/Reports';
 import WarehouseNotifications from './features/warehouse/Notifications';
 import WarehouseSettings from './features/warehouse/Settings';
 import WarehouseAIOCR from './features/warehouse/AIOCRScan';
+import WriteOff from './features/warehouse/WriteOff';
+import WriteOffApproval from './features/admin/WriteOffApproval';
 import GateCheckoutDashboard from './features/warehouse/GateCheckoutDashboard';
 
 // Warehouse role pages (RoleID = 2)
@@ -135,6 +137,7 @@ const App: React.FC = () => {
         <Route path="/admin/vouchers" element={<RoleGuard allow={ADMIN_ROLES}><VoucherCenter /></RoleGuard>} />
         <Route path="/admin/warehouses" element={<RoleGuard allow={WAREHOUSE_ROLES}><AdminWarehouses /></RoleGuard>} />
         <Route path="/admin/dead-stock-dashboard" element={<RoleGuard allow={ADMIN_ROLES}><DeadStockDashboard /></RoleGuard>} />
+        <Route path="/admin/write-off-approval" element={<RoleGuard allow={ADMIN_ROLES}><WriteOffApproval /></RoleGuard>} />
 
         {/* Warehouse Management (Admin + Warehouse roles only) */}
         <Route path={ROUTE_PATHS.WAREHOUSE_DASHBOARD} element={<RoleGuard allow={WAREHOUSE_ROLES}><WarehouseDashboard /></RoleGuard>} />
@@ -148,6 +151,7 @@ const App: React.FC = () => {
         <Route path={ROUTE_PATHS.WAREHOUSE_NOTIFICATIONS} element={<RoleGuard allow={WAREHOUSE_ROLES}><WarehouseNotifications /></RoleGuard>} />
         <Route path={ROUTE_PATHS.WAREHOUSE_SETTINGS} element={<RoleGuard allow={WAREHOUSE_ROLES}><WarehouseSettings /></RoleGuard>} />
         <Route path={ROUTE_PATHS.WAREHOUSE_AI_OCR} element={<RoleGuard allow={WAREHOUSE_ROLES}><WarehouseAIOCR /></RoleGuard>} />
+        <Route path={ROUTE_PATHS.WAREHOUSE_WRITE_OFF} element={<RoleGuard allow={WAREHOUSE_ROLES}><WriteOff /></RoleGuard>} />
 
         {/* Others */}
         <Route path="/about" element={<AboutPage />} />
@@ -172,6 +176,7 @@ const App: React.FC = () => {
         <Route path="/warehouse/notifications" element={<WarehouseNotifications />} />
         <Route path="/warehouse/settings" element={<WarehouseSettings />} />
         <Route path="/warehouse/ai-ocr" element={<WarehouseAIOCR />} />
+        <Route path="/warehouse/write-off" element={<WriteOff />} />
         <Route path="/warehouse/gate-checkout" element={<GateCheckoutDashboard />} />
 
         {/* Catch-all redirect to Dispatcher */}

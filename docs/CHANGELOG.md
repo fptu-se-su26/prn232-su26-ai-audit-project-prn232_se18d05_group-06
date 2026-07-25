@@ -632,11 +632,47 @@ Author: Lê Quốc Hùng (DE180096)
 
 ---
 
+## [2026-07-24] - UC010: Stock Write-off & Disposal
+**Author:** Vũ Lê Duy (DE180104) — Leader
+
+### Added
+- **Backend:**
+  - `BACKEND/DTOs/StockWriteOffDTOs.cs`: 8 DTOs (Create/Approve/Reject Request, Response, Options, PagedResult, SkuOption, BinOption, internal `WriteOffReasonPayload` cho JSON Reason).
+  - `BACKEND/Services/IStockWriteOffService.cs`: interface 7 methods.
+  - `BACKEND/Services/StockWriteOffService.cs`: implementation với FIFO inventory deduction, StockLedger WRITE_OFF entry, AuditLog cho mọi action, ExecutionStrategy + transaction, parse `Reason` field dạng JSON `{reason, photoUrls:[]}`.
+  - `BACKEND/Controllers/StockWriteOffsController.cs`: 7 endpoints (options, list, get-by-id, create, upload-public-photo, approve, reject) với `[Authorize]` + role-based `[Authorize(Roles = "ADMIN")]` cho approve/reject.
+  - `BACKEND/Program.cs`: đăng ký DI `IStockWriteOffService → StockWriteOffService`.
+- **Frontend:**
+  - `FRONTEND/src/lib/stockWriteOffApi.ts`: API client + TypeScript types.
+  - `FRONTEND/src/features/warehouse/WriteOff.tsx`: trang W&F tạo phiếu (form + upload ≥ 2 ảnh lên S3 trước, sau đó mới submit tạo phiếu).
+  - `FRONTEND/src/features/admin/WriteOffApproval.tsx`: trang Admin duyệt (KPI cards, filter tabs PENDING/APPROVED/REJECTED/ALL, table với preview ảnh, modal chi tiết với gallery ảnh + form approve/reject có note).
+  - `FRONTEND/src/App.tsx`: thêm 2 routes `/warehouse/write-off` và `/admin/write-off-approval` có `RoleGuard`.
+  - `FRONTEND/src/components/Sidebar.tsx`: thêm menu "Write-off" (icon `delete_sweep`) trong nhóm Inventory & AI.
+  - `FRONTEND/src/components/AdminSidebar.tsx`: thêm menu "Write-off Approval" (icon `task_alt`) trong nhóm Operations.
+  - `FRONTEND/src/routes/index.tsx`: thêm 2 path constants.
+
+### Business Rules implemented
+- **BR1**: Quantity > 0 và ≤ tồn kho thực tế tại Bin (validation ở cả Create và Approve).
+- **BR2**: Bắt buộc tối thiểu 2 ảnh bằng chứng (theo UC002).
+- **BR3**: Chỉ role `ADMIN` mới được approve/reject (`[Authorize(Roles = "ADMIN")]`).
+- **BR4**: FIFO theo `InboundDate` (lô cũ trước).
+- **BR5**: APPROVED mới trừ Inventory + ghi StockLedger WRITE_OFF (transaction nguyên tử).
+- **BR6**: AuditLog ghi cho CREATE/APPROVE/REJECT.
+- **BR7**: Ảnh upload lên S3 prefix `writeoff-photos/`.
+- **BR8**: Reason tối thiểu 5 ký tự, tối đa 500.
+- **BR9**: Không có endpoint Update/Delete — chỉ status transition (immutable sau APPROVED).
+
+### Fixed
+- **KHÔNG thay đổi database schema.** Ảnh bằng chứng được serialize JSON vào trường `Reason` có sẵn (`{reason, photoUrls: ["..."]}`). Không tạo migration, không thêm bảng/cột.
+
+### AI-assisted
+- Cursor AI đã gợi ý pattern từ `StockTransferService` (FIFO + ExecutionStrategy), phân tích use case UC010 từ file PDF, sinh skeleton cho DTOs/Service/Controller/UI. Sinh viên tự kiểm tra toàn bộ build `dotnet build` (0 error), `npx tsc --noEmit` (0 error) và `npx vite build` (built in 9.43s) thành công.
+
+---
+
 ## 4. Tổng kết thay đổi cuối project
 
-### 4.1. Các chức năng đã hoàn thành
-
-| STT | Chức năng | Trạng thái | Minh chứng | Ghi chú |
+### 4.1. Các chức năng đã hoàn thành| STT | Chức năng | Trạng thái | Minh chứng | Ghi chú |
 |---:|---|---|---|---|
 | 1 | Giao diện Phòng điều phối | Completed | DispatcherDashboard | Giao diện tĩnh |
 | 2 | Giao diện màn hình Tài xế | Completed | DriverDashboard | Giao diện tĩnh |
@@ -646,6 +682,9 @@ Author: Lê Quốc Hùng (DE180096)
 | 6 | UC020: Confirm Check-out & Exit Gate Control | Completed | GateCheckoutDashboard.tsx, GateController.cs, GateService.cs | Hoàn thành hệ thống check-out giao dịch nguyên tử, giải phóng Dock, ghi nhận logs, và thiết kế hoạt họa mô phỏng SVG Barrier Gate |
 | 7 | UC021: Quản lý Danh sách Đen Phương tiện & Tài xế | Completed | VehiclesTab.tsx, DispatchersTab.tsx, GateCheckoutDashboard.tsx, VehicleService.cs, DriverService.cs, GateController.cs | Triển khai blacklist/whitelist không thay đổi schema DB, guard clause nguyên tử tại gate check-in, 403 alarm modal đỏ trên frontend, và sửa UI contrast toàn bộ Dispatcher Dashboard |
 | 8 | UC054: Quản lý Danh mục dùng chung (Shared Master Data) | Completed | MasterDataManagement.tsx, MasterDataController.cs, MasterCategoryDTOs.cs, App.tsx, AdminSidebar.tsx | Hoàn thành API & UI quản lý danh mục dùng chung (UOM, Cargo, VehicleType, Region, ServiceType) kèm bảo vệ read-only cho trạng thái hệ thống, 0 schema change, 0 migration. |
+| 9 | **UC010: Xử lý hàng hỏng & Thanh lý (Stock Write-off)** | **Completed** | **StockWriteOffsController.cs, StockWriteOffService.cs, StockWriteOffDTOs.cs, WriteOff.tsx (warehouse), WriteOffApproval.tsx (admin), stockWriteOffApi.ts, App.tsx, Sidebar.tsx, AdminSidebar.tsx, Program.cs** | **Backend: 7 endpoints (options/list/get/create/upload-public/approve/reject) + FIFO inventory deduction + StockLedger WRITE_OFF entry + AuditLog. Frontend: form tạo phiếu với upload ≥ 2 ảnh lên S3 + trang Admin duyệt/từ chối với modal chi tiết & gallery ảnh. Đặc biệt: không tạo migration, không thay đổi database schema, ảnh bằng chứng được serialize JSON vào trường `Reason` có sẵn (`{reason, photoUrls: []}`).** |
+
+---
 
 
 ---

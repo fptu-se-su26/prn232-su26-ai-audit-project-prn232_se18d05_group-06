@@ -35,7 +35,9 @@ api.interceptors.request.use((config) => {
     return config;
   }
 
-  if (userEmail && !isUserAuthorized(userEmail, userRole)) {
+  // repoPermissions whitelist chỉ áp dụng cho các endpoint Reconciliation/audit
+  const isReconciliationRequest = config.url?.includes('/Reconciliation') || config.url?.includes('/audit');
+  if (userEmail && isReconciliationRequest && !isUserAuthorized(userEmail, userRole)) {
     return Promise.reject(new Error('User not authorized'));
   }
 

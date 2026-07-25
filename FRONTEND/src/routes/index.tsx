@@ -21,6 +21,7 @@ export const ROUTE_PATHS = {
   WAREHOUSE_IMPORT: '/warehouse/import',
   WAREHOUSE_EXPORT: '/warehouse/export',
   WAREHOUSE_STOCK_ALERTS: '/warehouse/stock-alerts',
+  WAREHOUSE_WRITE_OFF: '/warehouse/write-off',
   WAREHOUSE_INVENTORY_AUDIT: '/warehouse/inventory-audit',
   WAREHOUSE_REPORTS: '/warehouse/reports',
   WAREHOUSE_NOTIFICATIONS: '/warehouse/notifications',
@@ -28,6 +29,7 @@ export const ROUTE_PATHS = {
   WAREHOUSE_AI_OCR: '/warehouse/ai-ocr',
   ADMIN_WAREHOUSES: '/admin/warehouses',
   ADMIN_INVOICES: '/admin/invoices',
+  ADMIN_WRITE_OFF_APPROVAL: '/admin/write-off-approval',
   WAREHOUSE_GATE_CHECKOUT: '/warehouse/gate-checkout',
   WAREHOUSE_QR_SCANNER: '/warehouse/qr-scanner',
 };

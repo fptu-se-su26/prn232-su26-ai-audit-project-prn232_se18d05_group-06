@@ -968,6 +968,60 @@ Sinh viên/nhóm tự kiểm tra chất lượng prompt đã dùng.
 
 ---
 
+## 11. Phiên Prompt bổ sung (24/07/2026) - Triển khai UC010
+
+### Prompt #N+1 - Phân tích & lên plan UC010
+
+**Mục đích:** Phân tích hệ thống, use case UC010 và lên kế hoạch triển khai.
+
+**Prompt:**
+> *"hãy phân tích hệ thống, phân tích usecase, để hiểu toàn bộ hệ thống phân tích luồng, phân tích nghiệp vụ của uc010 rồi sau đó lên plan để thực hiện chức năng của uc010"*
+
+**AI Response tóm tắt:**
+1. Phân tích: Hệ thống ASP.NET Core 9 + EF Core + SQL Server, frontend React+TS, JWT auth, S3 storage.
+2. Pattern: Tái sử dụng `StockTransferService` (FIFO + ExecutionStrategy + AuditLog).
+3. Plan 11 tasks: DTOs → IStockWriteOffService → StockWriteOffService → Controller → DI → API client → Warehouse page → Admin page → Routes → Sidebar → Audit docs.
+4. Rủi ro: Hardcode userId → giải pháp lấy từ JWT claims.
+
+**Có áp dụng:** Có — toàn bộ plan đã được triển khai.
+
+**Chỉnh sửa:**
+- Bổ sung ràng buộc **không thay đổi DB schema** → chuyển sang giải pháp JSON trong trường `Reason` hiện có.
+- Giữ `.NET 9.0` target, code compatible .NET 8.
+
+### Prompt #N+2 - Lựa chọn cách lưu ảnh bằng chứng
+
+**Prompt:**
+> *"làm thế nào đừng thay đổi database chung của nhóm, chỉ lấy database chung để làm thôi"*
+
+**AI Response:** Đề xuất 3 options:
+- A) Tạo bảng mới `WriteOffPhotos` (cần migration) ❌
+- B) Lưu URLs dạng JSON trong `StockWriteOffs.Reason` ✅
+- C) Tái sử dụng `CargoPhotos` với LineId ảo (hack) ❌
+
+**Có áp dụng:** Chọn Option B. `Reason` NVARCHAR(500) sẽ chứa JSON `{reason, photoUrls: [...]}`.
+
+### Prompt #N+3 - Validate rule BR2
+
+**Prompt:**
+> *"về rule BR2 (yêu cầu ≥ 2 ảnh bằng chứng), áp dụng ở mức nào?"*
+
+**AI Response:** 3 mức:
+- A) Strict: ≥ 2 ảnh ✅
+- B) Flexible: ≥ 1 ảnh
+- C) Không bắt buộc
+
+**Có áp dụng:** Chọn Option A (strict) — khớp với UC002.
+
+### Kết quả cuối cùng
+- Backend: 7 endpoints RESTful với role-based authorization
+- Frontend: 2 trang (warehouse + admin) + 1 API client
+- 0 migration, 0 schema change
+- 0 build error
+- Docs: CHANGELOG.md, AI_AUDIT_LOG.md, PROMPTS.md đã cập nhật
+
+---
+
 ## 11. Cam kết sử dụng prompt minh bạch
 
 Sinh viên/nhóm cam kết rằng:

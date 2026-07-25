@@ -25,7 +25,7 @@
 - [x] Gemini
 - [x] Claude
 - [ ] GitHub Copilot
-- [ ] Cursor
+- [x] Cursor
 - [x] Antigravity
 - [ ] Perplexity
 - [ ] Microsoft Copilot
@@ -530,6 +530,35 @@ Hiểu về cách bố trí luồng điều hướng của một trang web quả
 ```text
 Nhận ra AI chỉ là trợ lý tham khảo, mọi đoạn code do AI gợi ý cần được hiểu rõ bản chất trước khi đưa vào dự án để tránh phát sinh lỗi hệ thống.
 ```
+
+---
+
+## 11. Phiên sử dụng AI bổ sung (24/07/2026) - Triển khai UC010
+
+### 11.1. Mục đích
+Triển khai chức năng **UC010: Xử lý hàng hỏng & Thanh lý (Stock Write-off)** từ đầu (Backend + Frontend + Audit docs) mà **không được phép thay đổi database schema** của nhóm.
+
+### 11.2. Công cụ
+- **Cursor** (Claude Sonnet 5) — Coding Agent
+
+### 11.3. Prompt chính
+> *"hãy phân tích hệ thống, phân tích usecase, để hiểu toàn bộ hệ thống phân tích luồng, phân tích nghiệp vụ của uc010 rồi sau đó lên plan để thực hiện chức năng của uc010"*
+
+Theo đó AI đã:
+1. Phân tích file PDF "Usecase SmartLogAI - Sheet1 (1).pdf" → xác định UC010 thuộc M1, role A+W&F, mô tả nghiệp vụ "tạo phiếu xử lý + ảnh bằng chứng + Admin duyệt".
+2. Đọc schema `StockWriteOffs` đã có trong EF migration → thấy đã có sẵn cột `Reason NVARCHAR(500)`.
+3. Đọc pattern từ `StockTransferService` → copy cấu trúc FIFO + ExecutionStrategy + AuditLog.
+4. Đề xuất lưu ảnh bằng chứng dưới dạng JSON serialize vào trường `Reason` hiện có → tránh migration mới.
+
+### 11.4. Kết quả
+- 0 migration mới
+- 0 thay đổi DB schema
+- Build backend OK (0 warning, 0 error)
+- Build frontend OK (`npx vite build` thành công trong 9.43s)
+- 7 REST endpoints + 2 trang React + 1 API client module
+
+### 11.5. Bài học
+Khi database là tài sản dùng chung của nhóm, sử dụng các trường hiện có (nvarchar/text) để serialize dữ liệu cấu trúc (JSON) là cách an toàn nhất để mở rộng tính năng mà không cần migration.
 
 ---
 
