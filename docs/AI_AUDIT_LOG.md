@@ -497,6 +497,19 @@ Ghi lại các trường hợp AI trả lời sai, thiếu, chưa phù hợp ho�
 
 ---
 
+## Log #33
+- Date: 2026-07-25
+- Author: Lê Quốc Hùng (DE180096)
+- AI Tool: Antigravity
+- Purpose: Triển khai UC022 - Phân công Tài xế & Mô phỏng Đồng bộ GPS (Driver Assignment & GPS Synchronization Simulation)
+- Prompt Reference: PROMPTS.md#prompt-37
+- AI Output Summary: Gợi ý thiết kế API gán tài xế/xe vào booking, API ghi nhận sự kiện VehicleEvent để mô phỏng tọa độ lộ trình và timeline, cập nhật DTO, gán driver/car thật vào UI Dispatcher, tích hợp GPS Stepper mô phỏng tiến trình trong OrdersTab details drawer.
+- Human Decision: Thực hiện bổ sung các API đúng đắn vào BookingService/GateService và BookingsController/TrackingService mà không thay đổi database schema hay booking state workflow. Xây dựng giao diện mô phỏng 4 nút Check-In, Loading, Unloading, Check-Out trong tab Orders của Dispatcher.
+- Applied To: BACKEND/Services/BookingService.cs, BACKEND/Controllers/BookingsController.cs, BACKEND/DTOs/DispatcherOrderDto.cs, FRONTEND/src/features/dispatcher/components/tabs/AssignDispatcherTab.tsx, FRONTEND/src/features/dispatcher/components/tabs/OrdersTab.tsx
+- Verification: Chạy `dotnet build` và `npm run build` thành công tsc không lỗi. Đã chạy thử local kiểm thử hoạt động.
+
+---
+
 ## 7. Kiểm chứng kết quả AI
 
 ### Nội dung kiểm chứng
@@ -514,7 +527,7 @@ Nhóm chạy thử chương trình trên môi trường phát triển cục bộ
 | Thành viên | MSSV | Nhiệm vụ chính | Có sử dụng AI không? | Minh chứng đóng góp |
 |---|---|---|---|---|
 | Vũ Lê Duy | DE180104 | Cấu trúc dự án, điều hướng Router chính | Có | [App.tsx](prn232-su26-ai-audit-project-prn232_se18d05_group-06/FRONTEND/src/App.tsx) |
-| Lê Quốc Hùng | DE180096 | Thiết lập Driver UI, Thực hiện UC004, UC015, UC018, UC020, UC021, UC054 (Full-stack Quản lý Danh mục dùng chung) và tối ưu độ tương phản giao diện Dispatcher Dashboard | Có | [Orders.tsx](prn232-su26-ai-audit-project-prn232_se18d05_group-06/FRONTEND/src/features/admin/Orders.tsx), [VehicleTrackingDashboard.tsx](prn232-su26-ai-audit-project-prn232_se18d05_group-06/FRONTEND/src/features/dispatcher/pages/VehicleTrackingDashboard.tsx), [GateCheckoutDashboard.tsx](prn232-su26-ai-audit-project-prn232_se18d05_group-06/FRONTEND/src/features/warehouse/GateCheckoutDashboard.tsx), [VehiclesTab.tsx](prn232-su26-ai-audit-project-prn232_se18d05_group-06/FRONTEND/src/features/dispatcher/components/tabs/VehiclesTab.tsx), [MasterDataManagement.tsx](prn232-su26-ai-audit-project-prn232_se18d05_group-06/FRONTEND/src/features/admin/MasterDataManagement.tsx) |
+| Lê Quốc Hùng | DE180096 | Thiết lập Driver UI, Thực hiện UC004, UC015, UC018, UC020, UC021, UC022, UC054 (Full-stack Quản lý Danh mục dùng chung, Phân công Tài xế & GPS) và tối ưu độ tương phản giao diện Dispatcher Dashboard | Có | [Orders.tsx](prn232-su26-ai-audit-project-prn232_se18d05_group-06/FRONTEND/src/features/admin/Orders.tsx), [VehicleTrackingDashboard.tsx](prn232-su26-ai-audit-project-prn232_se18d05_group-06/FRONTEND/src/features/dispatcher/pages/VehicleTrackingDashboard.tsx), [GateCheckoutDashboard.tsx](prn232-su26-ai-audit-project-prn232_se18d05_group-06/FRONTEND/src/features/warehouse/GateCheckoutDashboard.tsx), [VehiclesTab.tsx](prn232-su26-ai-audit-project-prn232_se18d05_group-06/FRONTEND/src/features/dispatcher/components/tabs/VehiclesTab.tsx), [MasterDataManagement.tsx](prn232-su26-ai-audit-project-prn232_se18d05_group-06/FRONTEND/src/features/admin/MasterDataManagement.tsx), [AssignDispatcherTab.tsx](prn232-su26-ai-audit-project-prn232_se18d05_group-06/FRONTEND/src/features/dispatcher/components/tabs/AssignDispatcherTab.tsx), [OrdersTab.tsx](prn232-su26-ai-audit-project-prn232_se18d05_group-06/FRONTEND/src/features/dispatcher/components/tabs/OrdersTab.tsx) |
 | Trần Văn Tùng | DE180109 | Xây dựng toàn bộ giao diện khách hàng (Customer), hệ thống xác thực (Auth), trung tâm hỗ trợ và voucher | Có | [AuthPage.tsx](prn232-su26-ai-audit-project-prn232_se18d05_group-06/FRONTEND/src/features/auth/AuthPage.tsx), [CustomerDashboard.tsx](prn232-su26-ai-audit-project-prn232_se18d05_group-06/FRONTEND/src/features/customer/CustomerDashboard.tsx) |
 
 ---

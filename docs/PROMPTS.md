@@ -79,6 +79,8 @@ Sinh viên/nhóm cần ghi lại:
 | 23 | 09/07/2026 | ChatGPT/Codex | UI/UX & Layout Debug | Sửa bố cục danh sách phương tiện bị lấp, không kéo xuống được | Gợi ý kiểm tra `overflow`, `flex`, `min-height` và vùng scroll của tab | Có, sinh viên tự kiểm tra UI thực tế và chọn cách sửa | VehiclesTab.tsx, index.css |
 | 24 | 10/07/2026 | Antigravity | Front-end & Map Integration | Tích hợp và đồng bộ Bản đồ theo dõi đơn hàng (Order Tracking Map) | Gợi ý thuật toán nội suy toạ độ và cách custom SVG Marker trên Goong Map | Có, nhóm tự thiết kế thuật toán và mapping với timeline thực tế | OrderTracking.tsx |
 
+| 25 | 25/07/2026 | Antigravity | Full-Stack & GPS Simulation | Triển khai UC022 - Phân công Tài xế & Mô phỏng GPS | Gợi ý thiết kế API gán driver/car, VehicleEvent simulation (checkpoint timeline), và GPS Stepper panel | Có | BookingService.cs, BookingsController.cs, AssignDispatcherTab.tsx, OrdersTab.tsx |
+
 ## 5. Prompt chi tiết
 
 ## Prompt #01
@@ -997,6 +999,27 @@ Lưu ý: KHÔNG được xóa nội dung docs của nhóm, chỉ append thêm.
 - Sinh viên tự verify bằng `git diff --check` để chắc chắn không còn conflict markers.
 - Sinh viên tự cấu hình git identity, tự commit, tự push.
 - Sinh viên tự review nội dung docs trước khi commit (đã phát hiện AI ghi đè file docs → restore lại từ git).
+
+## Prompt #37
+- Date: 2026-07-25
+- AI Tool: Antigravity
+- Author: Lê Quốc Hùng (DE180096)
+- Purpose: Triển khai UC022 - Phân công Tài xế & Mô phỏng Đồng bộ GPS (Driver Assignment & GPS Synchronization Simulation)
+
+### Prompt Content
+```text
+Triển khai UC022 Driver Assignment & GPS Synchronization Simulation:
+1. Backend: Cung cấp API gán DriverId & VehicleId cho Booking hiện có (BookingService/GateService và BookingsController). Đảm bảo kiểm tra các điều kiện gán xe/tài xế không nằm trong danh sách đen (blacklist). Cung cấp API mô phỏng GPS bằng cách ghi nhận các sự kiện VehicleEvent (Check-In, Loading, Unloading, Check-Out) thông qua TrackingService để tạo vết hành trình bất biến mà không làm thay đổi trạng thái Booking.Status gốc.
+2. Frontend: Kết nối AssignDispatcherTab.tsx với API để hiển thị danh sách tài xế/xe từ dữ liệu thực tế và gửi request thực hiện gán tài xế. Trong OrdersTab.tsx, thêm sidebar chi tiết đơn hàng tích hợp GPS simulation panel tuần tự 4 chặng: Vào cổng, Lên hàng, Xuống hàng, Ra cổng để Dispatcher nhấn thủ công và làm mới timeline ngay tại chỗ.
+```
+
+### Expected Output
+- Backend: Endpoint PUT gán tài xế/xe vào booking, POST mô phỏng GPS. LogEvent của TrackingService tích hợp an toàn.
+- Frontend: Cập nhật AssignDispatcherTab hiển thị driver/car thực tế và OrdersTab tích hợp bộ chỉ báo GPS stepper.
+
+### Evaluation
+- Antigravity đã đề xuất các lớp C# sạch, DTO DispatcherOrderDto mở rộng cùng timeline logic, và UI components React đầy đủ. 
+- Học viên tự xây dựng hoàn chỉnh logic gán driver/car và cấu trúc checkpoint dựa trên vết VehicleEvents để không làm hỏng workflow ổn định của các UC khác. Chạy build cả FE và BE đều thành công 100%.
 
 ---
 
