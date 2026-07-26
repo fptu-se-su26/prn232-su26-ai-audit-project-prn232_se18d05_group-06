@@ -8,3 +8,7 @@ docs/
 BACKEND/.vs/
 BACKEND/*.user
 BACKEND/SentEmails/
+
+*.log
+
+BACKEND/appsettings.json

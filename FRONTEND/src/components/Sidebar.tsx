@@ -22,6 +22,7 @@ const menuItems: MenuItem[] = [
   { label: 'Stock Alerts', icon: 'notifications_active', path: ROUTE_PATHS.WAREHOUSE_STOCK_ALERTS, group: 'inventory' },
   { label: 'Stock Ledger', icon: 'receipt_long', path: ROUTE_PATHS.WAREHOUSE_STOCK_LEDGER, group: 'inventory' },
   { label: 'Write-off', icon: 'delete_sweep', path: ROUTE_PATHS.WAREHOUSE_WRITE_OFF, group: 'inventory' },
+  { label: 'SKU Registration', icon: 'qr_code_2', path: ROUTE_PATHS.WAREHOUSE_SKU_REGISTRATION, group: 'operations' },
   { label: 'Reports', icon: 'assessment', path: ROUTE_PATHS.WAREHOUSE_REPORTS, group: 'inventory' },
 
   { label: 'Notifications', icon: 'notifications', path: ROUTE_PATHS.WAREHOUSE_NOTIFICATIONS, group: 'system' },

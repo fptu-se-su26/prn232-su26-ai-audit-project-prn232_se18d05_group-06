@@ -9,6 +9,76 @@ import {
   StockWriteOffOptions,
   StockWriteOffResponse,
 } from '../../lib/stockWriteOffApi';
+import { getSkuByCode, type SkuDto } from '../../lib/skuApi';
+
+interface SkuLookupPanelProps {
+  onSelect: (skuid: number) => void;
+}
+
+const SkuLookupPanel: React.FC<SkuLookupPanelProps> = ({ onSelect }) => {
+  const [code, setCode] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<SkuDto | null>(null);
+  const [error, setError] = useState('');
+
+  const handleCheck = async () => {
+    if (!code.trim()) return;
+    setLoading(true);
+    setError('');
+    setResult(null);
+    try {
+      const sku = await getSkuByCode(code.trim());
+      setResult(sku);
+    } catch (err: unknown) {
+      const detail = (err as { response?: { data?: string | { message?: string } } }).response?.data;
+      setError(typeof detail === 'string' ? detail : detail?.message || 'Không tìm thấy SKU.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="mt-3 p-4 rounded-xl border border-amber-200 bg-white">
+      <div className="flex gap-2">
+        <input
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && handleCheck()}
+          placeholder="Nhập SKU Code (VD: SKU-IP15-256-BLK)"
+          className="flex-1 p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10 font-medium text-slate-700"
+        />
+        <button
+          type="button"
+          onClick={handleCheck}
+          disabled={loading}
+          className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm rounded-lg transition flex items-center gap-2 disabled:opacity-60"
+        >
+          <span className={`material-symbols-outlined text-[16px] ${loading ? 'animate-spin' : ''}`}>refresh</span>
+          Kiểm tra
+        </button>
+      </div>
+      {error && <p className="mt-3 text-sm text-rose-600 font-medium">{error}</p>}
+      {result && (
+        <div className="mt-3 p-3 rounded-lg bg-amber-50 border border-amber-200">
+          <p className="text-sm font-bold text-slate-800">{result.productName}</p>
+          <p className="text-xs font-mono text-slate-600 mt-0.5">{result.skucode}</p>
+          <p className="text-xs text-slate-500 mt-1">
+            Trạng thái:{' '}
+            <span className={result.isActive === false ? 'text-slate-500 font-bold' : 'text-emerald-700 font-bold'}>
+              {result.isActive === false ? 'Vô hiệu' : 'Đang hoạt động'}
+            </span>
+            {' · '}Tồn kho: <strong>0</strong> (chưa nhập kho).
+          </p>
+          {result.isActive !== false && (
+            <p className="text-xs text-amber-700 mt-2">
+              ⚠ SKU này chưa có tồn kho nên không thể tạo phiếu thanh lý. Vui lòng nhập kho (UC001) trước.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
 
 const WriteOff = () => {
   const [options, setOptions] = useState<StockWriteOffOptions>({ skus: [], bins: [] });
@@ -176,6 +246,27 @@ const WriteOff = () => {
               </div>
             </div>
           </div>
+
+          {options.skus.length === 0 && (
+            <div className="bg-amber-50 border border-amber-200 text-amber-800 p-5 rounded-2xl flex items-start gap-3">
+              <span className="material-symbols-outlined mt-0.5">info</span>
+              <div className="flex-1">
+                <p className="font-bold">Chưa có SKU nào có tồn kho để thanh lý.</p>
+                <p className="text-sm mt-1">
+                  SKU mới đăng ký ở UC012 chỉ xuất hiện tại đây <strong>sau khi đã được nhập kho</strong> (UC001).
+                  {(options.availableSkusWithoutStock ?? 0) > 0 && (
+                    <> Hiện có <strong>{options.availableSkusWithoutStock}</strong> SKU đang hoạt động nhưng chưa nhập kho.</>
+                  )}
+                </p>
+                <details className="mt-3">
+                  <summary className="text-sm font-bold cursor-pointer hover:underline">
+                    Tra cứu SKU đã đăng ký
+                  </summary>
+                  <SkuLookupPanel onSelect={(id) => setSkuid(String(id))} />
+                </details>
+              </div>
+            </div>
+          )}
 
           <div className="bg-white p-6 rounded-[20px] shadow-sm border border-slate-100">
             <div className="flex items-center gap-2 mb-6">

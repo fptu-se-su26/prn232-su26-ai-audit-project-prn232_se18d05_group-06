@@ -34,6 +34,10 @@ export const ROUTE_PATHS = {
   WAREHOUSE_QR_SCANNER: '/warehouse/qr-scanner',
   STOCK_LEDGER: '/admin/stock-ledger',
   WAREHOUSE_STOCK_LEDGER: '/warehouse/stock-ledger',
+  ADMIN_SKU: '/admin/sku',
+  ADMIN_SKU_REGISTRATION: '/admin/sku-registration',
+  ADMIN_SKU_LIST: '/admin/sku-list',
+  WAREHOUSE_SKU_REGISTRATION: '/warehouse/sku-registration',
 };
 // Routes configuration
 // Define your application routes here using React Router

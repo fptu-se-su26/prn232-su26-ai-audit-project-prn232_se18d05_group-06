@@ -1149,6 +1149,14 @@ public partial class SmartLogAiContext : DbContext
                 .HasForeignKey(d => d.CreatedBy)
                 .HasConstraintName("FK__ServiceOr__Creat__6AEFE058");
 
+            entity.HasOne(d => d.AssignedVehicle).WithMany(p => p.ServiceOrders)
+                .HasForeignKey(d => d.AssignedVehicleId)
+                .HasConstraintName("FK_ServiceOrder_Vehicle");
+
+            entity.HasOne(d => d.AssignedDriver).WithMany(p => p.ServiceOrders)
+                .HasForeignKey(d => d.AssignedDriverId)
+                .HasConstraintName("FK_ServiceOrder_Driver");
+
             entity.HasOne(d => d.Customer).WithMany(p => p.ServiceOrders)
                 .HasForeignKey(d => d.CustomerId)
                 .OnDelete(DeleteBehavior.ClientSetNull)

@@ -23,6 +23,7 @@ const CreateOrder: React.FC = () => {
   const [standardTime, setStandardTime] = useState<string>('');
   const [expressTime, setExpressTime] = useState<string>('');
   const [selectedSpeed, setSelectedSpeed] = useState<'STANDARD' | 'EXPRESS'>('STANDARD');
+  const [pricingMode, setPricingMode] = useState<string>('STANDARD');
 
   // Form states
   const [serviceType, setServiceType] = useState('TRANSPORT');
@@ -222,6 +223,7 @@ const CreateOrder: React.FC = () => {
         setTierName(data.tierName ?? 'Tiêu chuẩn');
         setStandardTime(data.standardTime);
         setExpressTime(data.expressTime);
+        setPricingMode(data.pricingMode ?? 'STANDARD');
 
         // Auto select standard initially
         setSelectedSpeed('STANDARD');
@@ -502,8 +504,15 @@ const CreateOrder: React.FC = () => {
                 </div>
                 <div className="space-y-5">
                   <div className="bg-purple-50/50 p-6 rounded-2xl border border-purple-100 cursor-default transition-all duration-300">
-                    <span className="text-[10px] font-extrabold text-purple-600 uppercase tracking-widest block mb-1">Cước phí ước tính</span>
-                    
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-[10px] font-extrabold text-purple-600 uppercase tracking-widest">Cước phí ước tính</span>
+                      {pricingMode === 'TEST_LOW' && (
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full bg-amber-100 text-amber-700 border border-amber-200" title="Giá đang được hạ để phục vụ test thanh toán">
+                          Giá test (TEST_LOW)
+                        </span>
+                      )}
+                    </div>
+
                     {discountPercent > 0 && (
                       <div className="flex flex-col gap-1 mb-2">
                         <div className="flex justify-between text-sm text-slate-500 line-through">

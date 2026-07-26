@@ -54,4 +54,6 @@ public partial class Vehicle
     public virtual ICollection<VehicleMaintenanceLog> VehicleMaintenanceLogs { get; set; } = new List<VehicleMaintenanceLog>();
 
     public virtual ICollection<VehicleEvent> VehicleEvents { get; set; } = new List<VehicleEvent>();
+
+    public virtual ICollection<ServiceOrder> ServiceOrders { get; set; } = new List<ServiceOrder>();
 }

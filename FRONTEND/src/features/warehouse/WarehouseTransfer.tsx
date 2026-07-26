@@ -2,6 +2,70 @@ import { useState, useEffect } from 'react';
 import Sidebar from '../../components/Sidebar';
 import WarehouseHeader from '../../components/WarehouseHeader';
 import { getTransferHistory, createTransfer, getTransferOptions, StockTransferResponse, StockTransferOptions } from '../../lib/stockTransferApi';
+import { getSkuByCode, type SkuDto } from '../../lib/skuApi';
+
+const SkuLookupPanel: React.FC<{ onSelect?: (skuid: number) => void }> = ({ onSelect }) => {
+  const [code, setCode] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<SkuDto | null>(null);
+  const [error, setError] = useState('');
+
+  const handleCheck = async () => {
+    if (!code.trim()) return;
+    setLoading(true);
+    setError('');
+    setResult(null);
+    try {
+      const sku = await getSkuByCode(code.trim());
+      setResult(sku);
+    } catch (err: unknown) {
+      const detail = (err as { response?: { data?: string | { message?: string } } }).response?.data;
+      setError(typeof detail === 'string' ? detail : detail?.message || 'Không tìm thấy SKU.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="mt-3 p-4 rounded-xl border border-blue-200 bg-white">
+      <div className="flex gap-2">
+        <input
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && handleCheck()}
+          placeholder="Nhập SKU Code (VD: SKU-IP15-256-BLK)"
+          className="flex-1 p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 font-medium text-slate-700"
+        />
+        <button
+          type="button"
+          onClick={handleCheck}
+          disabled={loading}
+          className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-lg transition flex items-center gap-2 disabled:opacity-60"
+        >
+          <span className={`material-symbols-outlined text-[16px] ${loading ? 'animate-spin' : ''}`}>refresh</span>
+          Kiểm tra
+        </button>
+      </div>
+      {error && <p className="mt-3 text-sm text-rose-600 font-medium">{error}</p>}
+      {result && (
+        <div className="mt-3 p-3 rounded-lg bg-blue-50 border border-blue-200">
+          <p className="text-sm font-bold text-slate-800">{result.productName}</p>
+          <p className="text-xs font-mono text-slate-600 mt-0.5">{result.skucode}</p>
+          <p className="text-xs text-slate-500 mt-1">
+            Trạng thái:{' '}
+            <span className={result.isActive === false ? 'text-slate-500 font-bold' : 'text-emerald-700 font-bold'}>
+              {result.isActive === false ? 'Vô hiệu' : 'Đang hoạt động'}
+            </span>
+            {' · '}Tồn kho: <strong>0</strong> (chưa nhập kho).
+          </p>
+          <p className="text-xs text-blue-700 mt-2">
+            ⚠ SKU này chưa có tồn kho nên không thể chuyển. Vui lòng nhập kho (UC001) trước.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+};
 
 const WarehouseTransfer = () => {
   const [history, setHistory] = useState<StockTransferResponse[]>([]);
@@ -111,6 +175,27 @@ const WarehouseTransfer = () => {
               </div>
             </div>
           </div>
+
+          {options.skus.length === 0 && (
+            <div className="bg-blue-50 border border-blue-200 text-blue-800 p-5 rounded-2xl flex items-start gap-3">
+              <span className="material-symbols-outlined mt-0.5">info</span>
+              <div className="flex-1">
+                <p className="font-bold">Chưa có SKU nào có tồn kho để chuyển.</p>
+                <p className="text-sm mt-1">
+                  SKU mới đăng ký ở UC012 chỉ xuất hiện tại đây <strong>sau khi đã được nhập kho</strong> (UC001).
+                  {(options.availableSkusWithoutStock ?? 0) > 0 && (
+                    <> Hiện có <strong>{options.availableSkusWithoutStock}</strong> SKU đang hoạt động nhưng chưa nhập kho.</>
+                  )}
+                </p>
+                <details className="mt-3">
+                  <summary className="text-sm font-bold cursor-pointer hover:underline">
+                    Tra cứu SKU đã đăng ký
+                  </summary>
+                  <SkuLookupPanel />
+                </details>
+              </div>
+            </div>
+          )}
 
           {/* Form Section - Full Width to fix truncation */}
           <div className="bg-white p-6 rounded-[20px] shadow-sm border border-slate-100">

@@ -82,8 +82,20 @@ public class StockWriteOffPagedResultDto
 
 public class StockWriteOffOptionsDto
 {
+    /// <summary>SKU có tồn kho > 0 (dùng để thao tác).</summary>
     public List<WriteOffSkuOptionDto> Skus { get; set; } = new();
+
+    /// <summary>Bin chứa tồn (kèm SkuId/Quantity).</summary>
     public List<WriteOffBinOptionDto> Bins { get; set; } = new();
+
+    /// <summary>
+    /// Tất cả SKU đang active (kể cả chưa nhập kho).
+    /// FE dùng để tra cứu/hướng dẫn khi vừa đăng ký SKU mới ở UC012.
+    /// </summary>
+    public List<WriteOffSkuOptionDto> AvailableSkus { get; set; } = new();
+
+    /// <summary>Số SKU đang active nhưng chưa có tồn kho (cần nhập kho trước khi thanh lý).</summary>
+    public int AvailableSkusWithoutStock { get; set; }
 }
 
 public class WriteOffSkuOptionDto

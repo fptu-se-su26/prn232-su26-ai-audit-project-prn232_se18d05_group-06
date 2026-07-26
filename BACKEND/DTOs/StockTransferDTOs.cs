@@ -42,9 +42,19 @@ public class StockTransferResponseDto
 
 public class StockTransferOptionsDto
 {
+    /// <summary>SKU có tồn kho > 0 (dùng cho dropdown chuyển).</summary>
     public List<SkuOptionDto> Skus { get; set; } = new();
     public List<BinOptionDto> FromBins { get; set; } = new();
     public List<BinOptionDto> AllBins { get; set; } = new();
+
+    /// <summary>
+    /// Tất cả SKU đang active (kể cả chưa nhập kho).
+    /// FE dùng để tra cứu/hướng dẫn khi vừa đăng ký SKU mới ở UC012.
+    /// </summary>
+    public List<SkuOptionDto> AvailableSkus { get; set; } = new();
+
+    /// <summary>Số SKU đang active nhưng chưa có tồn kho (cần nhập kho trước khi chuyển).</summary>
+    public int AvailableSkusWithoutStock { get; set; }
 }
 
 public class SkuOptionDto

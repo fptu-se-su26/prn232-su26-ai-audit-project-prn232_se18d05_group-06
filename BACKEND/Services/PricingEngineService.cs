@@ -5,40 +5,34 @@ namespace BACKEND.Services
 {
     public class PricingEngineService : IPricingEngineService
     {
+        // TESTING-ONLY: hard-coded low quote to make payment flow easy to exercise.
+        // Standard = 2,000 VND, Express = 4,000 VND. PayOS service has a 1,000 VND floor
+        // so these amounts always pass validation.
+        private const decimal TestStandardPrice = 2000m;
+        private const decimal TestExpressPrice = 4000m;
+
         public Task<QuoteResponseDto> CalculateQuoteAsync(QuoteRequestDto request)
         {
-            // 1. Calculate distance (Haversine formula)
+            // 1. Calculate distance (Haversine formula) - kept so the UI map still shows a sensible route length.
             double distanceKm = CalculateHaversineDistance(request.PickupLat, request.PickupLng, request.DeliveryLat, request.DeliveryLng);
-            
+
             // If same location or missing, minimum distance 1km
             if (distanceKm < 1) distanceKm = 1;
 
-            // 2. Base calculation
-            // Base fare: 15,000 VND
-            // Per Km: 5,500 VND
-            // Per Kg: 3,000 VND
-            // CBM factor: If CBM > 0, we can also factor it (1 CBM ~ 250kg volumetric)
-            
-            double volumetricWeight = request.Cbm * 250;
-            double chargeWeight = Math.Max(request.WeightKg, volumetricWeight);
-
-            decimal baseFare = 15000m;
-            decimal distanceFare = (decimal)(distanceKm * 5500);
-            decimal weightFare = (decimal)(chargeWeight * 3000);
-
-            decimal totalStandard = baseFare + distanceFare + weightFare;
-            
-            // Round to nearest 1000
-            totalStandard = Math.Round(totalStandard / 1000m) * 1000m;
-            decimal totalExpress = Math.Round((totalStandard * 1.5m) / 1000m) * 1000m;
+            decimal totalStandard = TestStandardPrice;
+            decimal totalExpress = TestExpressPrice;
 
             return Task.FromResult(new QuoteResponseDto
             {
                 DistanceKm = Math.Round(distanceKm, 1),
                 StandardPrice = totalStandard,
                 ExpressPrice = totalExpress,
+                BasePrice = totalStandard,
+                DiscountPercent = 0m,
+                TierName = "Tiêu chuẩn",
                 StandardTime = distanceKm < 50 ? "Trong ngày" : "2-3 ngày",
-                ExpressTime = distanceKm < 50 ? "2-4 giờ" : "Trong ngày"
+                ExpressTime = distanceKm < 50 ? "2-4 giờ" : "Trong ngày",
+                PricingMode = "TEST_LOW"
             });
         }
 

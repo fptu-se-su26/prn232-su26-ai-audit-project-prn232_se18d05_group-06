@@ -40,12 +40,13 @@ namespace BACKEND.DTOs
     }
 
     public class PayOsReturnSyncRequestDto
-    {
-        public int OrderId { get; set; }
+  {
+        public int? OrderId { get; set; }
         public long? PayOsOrderCode { get; set; }
+        public string? OrderCode { get; set; }
         public string? Code { get; set; }
         public string? Status { get; set; }
-        public bool Cancel { get; set; }
+        public bool? Cancel { get; set; }
     }
 
     public class PaymentVoucherDto

@@ -13,11 +13,13 @@ namespace BACKEND.Services
     {
         private readonly SmartLogAiContext _context;
         private readonly IEmailService _emailService;
+        private readonly IBlacklistValidationService _blacklistValidationService;
 
-        public BookingService(SmartLogAiContext context, IEmailService emailService)
+        public BookingService(SmartLogAiContext context, IEmailService emailService, IBlacklistValidationService blacklistValidationService)
         {
             _context = context;
             _emailService = emailService;
+            _blacklistValidationService = blacklistValidationService;
         }
 
         private async Task EnsureDocksSeededAsync()
@@ -209,9 +211,10 @@ namespace BACKEND.Services
             }
             else
             {
-                if (vehicle.IsBlacklisted == true || vehicle.Status == "BLACKLISTED")
+                var blacklistCheck = await _blacklistValidationService.CheckBlacklistAsync(vehicle.VehicleId, null);
+                if (blacklistCheck != null)
                 {
-                    throw new Exception($"Xe {dto.LicensePlate} đang nằm trong danh sách đen, không thể đặt lịch.");
+                    throw new Exception($"Xe {dto.LicensePlate} bị từ chối: {blacklistCheck.Reason}");
                 }
                 if (IsInspectionExpired(vehicle))
                 {

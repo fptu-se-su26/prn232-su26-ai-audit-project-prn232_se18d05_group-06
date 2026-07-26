@@ -78,6 +78,7 @@ builder.Services.AddScoped<IInventoryReportService, InventoryReportService>();
 builder.Services.AddScoped<IStockTransferService, StockTransferService>();
 builder.Services.AddScoped<IStockWriteOffService, StockWriteOffService>();
 builder.Services.AddScoped<IStockLedgerService, StockLedgerService>();
+builder.Services.AddScoped<ISkuService, SkuService>();
 builder.Services.AddScoped<IOverstayAlertService, OverstayAlertService>();
 builder.Services.AddScoped<IFinancialForecastService, FinancialForecastService>();
 builder.Services.AddScoped<IFinanceReportService, FinanceReportService>();
@@ -91,7 +92,7 @@ builder.Services.AddScoped<IPricingEngineService, PricingEngineService>();
 builder.Services.AddScoped<IInvoiceService, InvoiceService>();
 builder.Services.AddScoped<IInvoiceOcrService, InvoiceOcrService>();
 builder.Services.AddScoped<IPaymentService, PaymentService>();
-// builder.Services.AddScoped<IPayOsPaymentService, PayOsPaymentService>(); // TODO: Implement PayOsPaymentService
+builder.Services.AddScoped<IPayOsPaymentService, PayOsPaymentService>();
 builder.Services.AddScoped<ICustomerChatbotService, CustomerChatbotService>();
 builder.Services.AddScoped<ICustomerTierService, CustomerTierService>();
 builder.Services.AddScoped<IMaintenanceService, MaintenanceService>();

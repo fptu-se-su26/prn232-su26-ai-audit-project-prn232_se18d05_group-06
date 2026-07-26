@@ -64,6 +64,10 @@ export interface WriteOffBinOption {
 export interface StockWriteOffOptions {
   skus: WriteOffSkuOption[];
   bins: WriteOffBinOption[];
+  /** Tất cả SKU đang active (kể cả chưa nhập kho) — dùng cho tra cứu. */
+  availableSkus?: WriteOffSkuOption[];
+  /** Số SKU active nhưng chưa có tồn kho. */
+  availableSkusWithoutStock?: number;
 }
 
 const BASE = '/stockwriteoffs';

@@ -46,6 +46,16 @@ namespace BACKEND.Controllers
             {
                 return BadRequest(new { Message = ex.Message });
             }
+            catch (Exception ex)
+            {
+                var message = ex.InnerException?.Message ?? ex.Message;
+                return StatusCode(StatusCodes.Status500InternalServerError, new
+                {
+                    Message = "Khong the tao link thanh toan PayOS.",
+                    Detail = message,
+                    Type = ex.GetType().FullName
+                });
+            }
         }
 
         [Authorize]
@@ -71,6 +81,16 @@ namespace BACKEND.Controllers
             {
                 return StatusCode(StatusCodes.Status403Forbidden, new { Message = ex.Message });
             }
+            catch (Exception ex)
+            {
+                var message = ex.InnerException?.Message ?? ex.Message;
+                return StatusCode(StatusCodes.Status500InternalServerError, new
+                {
+                    Message = "Khong the tai danh sach voucher.",
+                    Detail = message,
+                    Type = ex.GetType().FullName
+                });
+            }
         }
 
         [Authorize]
@@ -95,6 +115,16 @@ namespace BACKEND.Controllers
             catch (UnauthorizedAccessException ex)
             {
                 return StatusCode(StatusCodes.Status403Forbidden, new { Message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                var message = ex.InnerException?.Message ?? ex.Message;
+                return StatusCode(StatusCodes.Status500InternalServerError, new
+                {
+                    Message = "Khong the tai trang thai thanh toan.",
+                    Detail = message,
+                    Type = ex.GetType().FullName
+                });
             }
         }
 

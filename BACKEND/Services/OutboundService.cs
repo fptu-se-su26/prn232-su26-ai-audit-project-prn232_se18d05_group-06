@@ -26,8 +26,10 @@ namespace BACKEND.Services
 
         public async Task<OutboundResponseDto> CreateOutboundOrderAsync(int orderId, int authenticatedUserId)
         {
+            Exception? validationError = null;
+
             var strategy = _context.Database.CreateExecutionStrategy();
-            return await strategy.ExecuteAsync(async () =>
+            var result = await strategy.ExecuteAsync(async () =>
             {
                 using (var transaction = await _context.Database.BeginTransactionAsync())
                 {
@@ -41,37 +43,43 @@ namespace BACKEND.Services
 
                         if (order == null)
                         {
-                            throw new KeyNotFoundException($"ServiceOrder {orderId} was not found.");
+                            validationError = new KeyNotFoundException($"ServiceOrder {orderId} was not found.");
+                            return null;
                         }
 
                         // 2. Validate status (must be CONFIRMED)
                         if (!string.Equals(order.Status?.Trim(), "CONFIRMED", StringComparison.OrdinalIgnoreCase))
                         {
-                            throw new InvalidOperationException($"ServiceOrder {orderId} is in status '{order.Status}', but must be 'CONFIRMED' to create an outbound order.");
+                            validationError = new InvalidOperationException($"ServiceOrder {orderId} is in status '{order.Status}', but must be 'CONFIRMED' to create an outbound order.");
+                            return null;
                         }
 
                         // 3. Reject empty or invalid orders
                         if (order.OrderLines == null || !order.OrderLines.Any())
                         {
-                            throw new InvalidOperationException($"ServiceOrder {orderId} has no order lines.");
+                            validationError = new InvalidOperationException($"ServiceOrder {orderId} has no order lines.");
+                            return null;
                         }
 
                         var validLines = order.OrderLines.Where(ol => ol.Skuid != null).ToList();
                         if (!validLines.Any())
                         {
-                            throw new InvalidOperationException($"ServiceOrder {orderId} has no valid SKU lines.");
+                            validationError = new InvalidOperationException($"ServiceOrder {orderId} has no valid SKU lines.");
+                            return null;
                         }
 
                         if (validLines.Any(ol => ol.Quantity <= 0))
                         {
-                            throw new InvalidOperationException("Order quantities must be greater than zero.");
+                            validationError = new InvalidOperationException("Order quantities must be greater than zero.");
+                            return null;
                         }
 
                         // 4. Keep existing MVP duplicate rule (only one outbound order per ServiceOrder)
                         var exists = await _context.OutboundOrders.AnyAsync(o => o.OrderId == orderId);
                         if (exists)
                         {
-                            throw new InvalidOperationException($"An outbound order has already been created for ServiceOrder {orderId}.");
+                            validationError = new InvalidOperationException($"An outbound order has already been created for ServiceOrder {orderId}.");
+                            return null;
                         }
 
                         // 5. Group OrderLines by SKU to prevent duplicate allocation & double-counting
@@ -124,7 +132,9 @@ namespace BACKEND.Services
                             var totalAvailable = inventories.Sum(i => i.Quantity);
                             if (totalAvailable < qtyNeeded)
                             {
-                                throw new InvalidOperationException($"Insufficient inventory in warehouse for SKU {skuCode}. Requested: {qtyNeeded}, Available: {totalAvailable}.");
+                                validationError = new InvalidOperationException($"Insufficient inventory in warehouse for SKU {skuCode}. Requested: {qtyNeeded}, Available: {totalAvailable}.");
+                                await transaction.RollbackAsync();
+                                return null;
                             }
 
                             var qtyRemaining = qtyNeeded;
@@ -234,6 +244,13 @@ namespace BACKEND.Services
                     }
                 }
             });
+
+            if (validationError != null)
+            {
+                throw validationError;
+            }
+
+            return result!;
         }
 
         public async Task<List<OutboundOrderDto>> GetOutboundOrdersAsync()

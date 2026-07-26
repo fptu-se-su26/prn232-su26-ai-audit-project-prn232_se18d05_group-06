@@ -30,4 +30,6 @@ public partial class Driver
     public virtual ICollection<SlotBooking> SlotBookings { get; set; } = new List<SlotBooking>();
 
     public virtual ICollection<Vehicle> Vehicles { get; set; } = new List<Vehicle>();
+
+    public virtual ICollection<ServiceOrder> ServiceOrders { get; set; } = new List<ServiceOrder>();
 }

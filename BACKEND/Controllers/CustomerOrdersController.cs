@@ -32,7 +32,7 @@ namespace BACKEND.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<List<CustomerOrderSummaryDto>>> GetOrders()
+        public async Task<ActionResult<List<CustomerOrderSummaryDto>>> GetOrders([FromQuery] bool? paidOnly)
         {
             var userId = GetCurrentUserId();
             if (userId == null)
@@ -42,7 +42,7 @@ namespace BACKEND.Controllers
 
             try
             {
-                var result = await _trackingService.GetCustomerOrdersAsync(userId.Value);
+                var result = await _trackingService.GetCustomerOrdersAsync(userId.Value, paidOnly == true);
                 return Ok(result);
             }
             catch (UnauthorizedAccessException ex)

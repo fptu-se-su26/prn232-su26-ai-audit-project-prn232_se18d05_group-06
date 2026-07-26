@@ -42,6 +42,10 @@ export interface StockTransferOptions {
   skus: SkuOption[];
   fromBins: BinOption[];
   allBins: BinOption[];
+  /** Tất cả SKU đang active (kể cả chưa nhập kho) — dùng cho tra cứu. */
+  availableSkus?: SkuOption[];
+  /** Số SKU active nhưng chưa có tồn kho. */
+  availableSkusWithoutStock?: number;
 }
 
 export const getTransferOptions = async (): Promise<StockTransferOptions> => {

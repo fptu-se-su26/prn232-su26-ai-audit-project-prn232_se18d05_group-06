@@ -39,6 +39,8 @@ public partial class SlotBooking
 
     public bool? OverstayAlert { get; set; }
 
+    public bool? IsGoodsConfirmed { get; set; }
+
     public string? AlprPlate { get; set; }
 
     public decimal? Alprconfidence { get; set; }

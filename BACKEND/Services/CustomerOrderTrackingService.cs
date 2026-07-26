@@ -13,13 +13,22 @@ namespace BACKEND.Services
             _context = context;
         }
 
-        public async Task<List<CustomerOrderSummaryDto>> GetCustomerOrdersAsync(int currentUserId)
+        public async Task<List<CustomerOrderSummaryDto>> GetCustomerOrdersAsync(int currentUserId, bool paidOnly = false)
         {
             var customer = await GetActiveCustomerAsync(currentUserId);
 
-            return await _context.ServiceOrders
+            var query = _context.ServiceOrders
                 .AsNoTracking()
-                .Where(o => o.CustomerId == customer.CustomerId)
+                .Where(o => o.CustomerId == customer.CustomerId);
+
+            if (paidOnly)
+            {
+                query = query.Where(o =>
+                    o.Invoices.Any(i => i.Status == "PAID") ||
+                    o.Invoices.Any(i => i.Payments.Any(p => p.Status == "CONFIRMED")));
+            }
+
+            return await query
                 .OrderByDescending(o => o.CreatedAt ?? DateTime.MinValue)
                 .ThenByDescending(o => o.OrderId)
                 .Select(o => new CustomerOrderSummaryDto
@@ -41,7 +50,10 @@ namespace BACKEND.Services
                     InvoiceNo = o.Invoices.OrderByDescending(i => i.InvoiceId).Select(i => i.InvoiceNo).FirstOrDefault(),
                     InvoiceStatus = o.Invoices.OrderByDescending(i => i.InvoiceId).Select(i => i.Status).FirstOrDefault(),
                     InvoicePdfPath = o.Invoices.OrderByDescending(i => i.InvoiceId).Select(i => i.Pdfpath).FirstOrDefault(),
-                    HasFeedback = o.ServiceFeedbacks.Any(f => f.CustomerId == customer.CustomerId)
+                    HasFeedback = o.ServiceFeedbacks.Any(f => f.CustomerId == customer.CustomerId),
+                    IsPaid =
+                        o.Invoices.Any(i => i.Status == "PAID") ||
+                        o.Invoices.Any(i => i.Payments.Any(p => p.Status == "CONFIRMED"))
                 })
                 .ToListAsync();
         }

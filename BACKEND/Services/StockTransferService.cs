@@ -17,7 +17,8 @@ public class StockTransferService : IStockTransferService
 
     public async Task<StockTransferOptionsDto> GetOptionsAsync()
     {
-        var skus = await _context.Inventories
+        // SKU đang có tồn kho (>0) — dùng cho dropdown chuyển.
+        var skusWithStock = await _context.Inventories
             .Include(i => i.Sku)
             .Where(i => i.Quantity > 0 && i.Sku != null)
             .Select(i => i.Sku)
@@ -25,13 +26,23 @@ public class StockTransferService : IStockTransferService
             .Select(s => new SkuOptionDto { Skuid = s.Skuid, Skucode = s.Skucode ?? "", ProductName = s.ProductName ?? "" })
             .ToListAsync();
 
+        // Toàn bộ SKU đang active — kể cả SKU mới đăng ký ở UC012 chưa nhập kho.
+        var allActiveSkus = await _context.Skus
+            .Where(s => s.IsActive == true)
+            .Select(s => new SkuOptionDto { Skuid = s.Skuid, Skucode = s.Skucode ?? "", ProductName = s.ProductName ?? "" })
+            .OrderBy(s => s.Skucode)
+            .ToListAsync();
+
+        var skusWithStockIds = new HashSet<int>(skusWithStock.Select(s => s.Skuid));
+        var availableSkusWithoutStock = allActiveSkus.Count(s => !skusWithStockIds.Contains(s.Skuid));
+
         var fromBins = await _context.Inventories
             .Include(i => i.Bin)
             .ThenInclude(b => b.Shelf)
             .ThenInclude(s => s!.Zone)
             .Where(i => i.Quantity > 0)
             .GroupBy(i => new { i.BinId, i.Bin.BinCode, ZoneName = i.Bin.Shelf != null && i.Bin.Shelf.Zone != null ? i.Bin.Shelf.Zone.ZoneName : "", i.Skuid })
-            .Select(g => new BinOptionDto 
+            .Select(g => new BinOptionDto
             {
                 BinId = g.Key.BinId,
                 BinCode = g.Key.BinCode ?? "",
@@ -44,14 +55,22 @@ public class StockTransferService : IStockTransferService
         var allBins = await _context.WarehouseBins
             .Include(b => b.Shelf)
             .ThenInclude(s => s!.Zone)
-            .Select(b => new BinOptionDto { 
-                BinId = b.BinId, 
-                BinCode = b.BinCode ?? "", 
-                ZoneName = b.Shelf != null && b.Shelf.Zone != null ? (b.Shelf.Zone.ZoneName ?? "") : "" 
+            .Select(b => new BinOptionDto
+            {
+                BinId = b.BinId,
+                BinCode = b.BinCode ?? "",
+                ZoneName = b.Shelf != null && b.Shelf.Zone != null ? (b.Shelf.Zone.ZoneName ?? "") : ""
             })
             .ToListAsync();
 
-        return new StockTransferOptionsDto { Skus = skus, FromBins = fromBins, AllBins = allBins };
+        return new StockTransferOptionsDto
+        {
+            Skus = skusWithStock,
+            FromBins = fromBins,
+            AllBins = allBins,
+            AvailableSkus = allActiveSkus,
+            AvailableSkusWithoutStock = availableSkusWithoutStock,
+        };
     }
 
     public async Task<StockTransferPagedResultDto> GetTransferHistoryAsync(int page = 1, int pageSize = 10)

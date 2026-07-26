@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { ROUTE_PATHS } from '../routes';
 
 interface MenuItem {
   label: string;
@@ -27,6 +28,8 @@ const menuItems: MenuItem[] = [
   { label: 'Notifications', icon: 'notifications', path: '/admin/notifications', group: 'system' },
   { label: 'Audit Logs', icon: 'history', path: '/admin/audit-log', group: 'system' },
   { label: 'Master Data', icon: 'database', path: '/admin/master-data', group: 'system' },
+  { label: 'SKU Registration', icon: 'qr_code_2', path: ROUTE_PATHS.ADMIN_SKU_REGISTRATION, group: 'operations' },
+  { label: 'SKU List', icon: 'inventory_2', path: ROUTE_PATHS.ADMIN_SKU_LIST, group: 'operations' },
   { label: 'Settings', icon: 'settings', path: '/admin/settings', group: 'system' },
 
 ];

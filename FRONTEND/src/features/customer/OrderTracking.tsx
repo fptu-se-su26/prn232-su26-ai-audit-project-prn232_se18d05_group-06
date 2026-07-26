@@ -1,4 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import L from 'leaflet';
+import { MapContainer, Marker, Polyline, TileLayer, useMap } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
 import {
   AlertCircle,
   Check,
@@ -16,6 +19,38 @@ import {
 import Header from './Header';
 import Footer from './Footer';
 import api from '../../lib/api';
+
+delete (L.Icon.Default.prototype as any)._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
+  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+});
+
+const pickupIcon = new L.Icon({
+  iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-violet.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+  popupAnchor: [1, -34],
+  shadowSize: [41, 41],
+});
+
+const deliveryIcon = new L.Icon({
+  iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+  popupAnchor: [1, -34],
+  shadowSize: [41, 41],
+});
+
+const truckIcon = L.divIcon({
+  className: 'leaflet-tracking-truck',
+  html: `<div style="background:#2563eb;color:#fff;width:42px;height:42px;border-radius:9999px;display:grid;place-items:center;border:3px solid #fff;box-shadow:0 6px 14px rgba(15,23,42,.35);font-weight:900">T</div>`,
+  iconSize: [42, 42],
+  iconAnchor: [21, 21],
+});
 
 type TrackingStep = {
   step: number;
@@ -231,7 +266,7 @@ const OrderTracking: React.FC = () => {
     setError(null);
 
     try {
-      const response = await api.get<CustomerOrderSummary[]>('/customer/orders');
+      const response = await api.get<CustomerOrderSummary[]>('/customer/orders', { params: { paidOnly: true } });
       setOrders(response.data);
 
       if (response.data.length > 0) {
@@ -287,7 +322,7 @@ const OrderTracking: React.FC = () => {
               Chọn đơn hàng để theo dõi hành trình
             </h1>
             <p className="mt-4 max-w-2xl text-base font-medium leading-relaxed text-slate-600">
-              Danh sách bên dưới lấy trực tiếp từ backend theo tài khoản khách hàng đang đăng nhập. Bấm vào một đơn để xem timeline xử lý chi tiết.
+              Chỉ hiển thị các đơn đã hoàn tất thanh toán qua PayOS và đang trong quá trình xử lý logistics. Bấm vào một đơn để xem timeline xử lý chi tiết trên bản đồ.
             </p>
 
             <label className="relative mt-8 flex min-h-[52px] items-center">
@@ -316,9 +351,9 @@ const OrderTracking: React.FC = () => {
               ) : filteredOrders.length === 0 ? (
                 <div className="grid min-h-[260px] place-items-center rounded-lg border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
                   <PackageSearch className="mx-auto text-slate-400" size={42} />
-                  <h4 className="mt-4 text-lg font-black text-slate-800">Không có đơn phù hợp</h4>
+                  <h4 className="mt-4 text-lg font-black text-slate-800">Chưa có đơn đã thanh toán</h4>
                   <p className="mt-2 text-sm font-medium text-slate-600">
-                    Thử xóa bộ lọc hoặc tạo đơn hàng mới.
+                    Hoàn tất thanh toán đơn hàng để bắt đầu theo dõi hành trình trên bản đồ.
                   </p>
                 </div>
               ) : (
@@ -381,7 +416,7 @@ const OrderTracking: React.FC = () => {
               </div>
 
               <div className="relative mb-6 h-80 overflow-hidden rounded-lg border border-blue-100 bg-[linear-gradient(90deg,#dbeafe_1px,transparent_1px),linear-gradient(#dbeafe_1px,transparent_1px)] bg-[size:28px_28px] shadow-inner">
-                <GoongMapLayer
+                <LeafletTrackingMap
                   checkpoints={mapCheckpoints}
                   currentStepTitle={currentStep?.title ?? tracking?.currentDisplayStatus ?? 'Chưa có dữ liệu tracking'}
                   deliveryAddress={selectedOrder?.deliveryAddress}
@@ -551,108 +586,19 @@ const OrderTracking: React.FC = () => {
 
 type LngLat = [number, number];
 
-declare global {
-  interface Window {
-    goongjs?: any;
-    __goongJsPromise?: Promise<any>;
-  }
-}
-
-const GOONG_JS_URL = 'https://cdn.jsdelivr.net/npm/@goongmaps/goong-js/dist/goong-js.js';
-const GOONG_CSS_URL = 'https://cdn.jsdelivr.net/npm/@goongmaps/goong-js/dist/goong-js.css';
 const DEFAULT_PICKUP_POINT: LngLat = [106.7009, 10.7769];
 const DEFAULT_DELIVERY_POINT: LngLat = [106.7555, 10.8021];
 
-const loadGoongJs = () => {
-  if (window.goongjs) return Promise.resolve(window.goongjs);
-  if (window.__goongJsPromise) return window.__goongJsPromise;
-
-  window.__goongJsPromise = new Promise((resolve, reject) => {
-    if (!document.getElementById('goong-js-css')) {
-      const link = document.createElement('link');
-      link.id = 'goong-js-css';
-      link.rel = 'stylesheet';
-      link.href = GOONG_CSS_URL;
-      document.head.appendChild(link);
-    }
-
-    const existing = document.getElementById('goong-js-script') as HTMLScriptElement | null;
-    if (existing) {
-      existing.addEventListener('load', () => resolve(window.goongjs));
-      existing.addEventListener('error', reject);
-      return;
-    }
-
-    const script = document.createElement('script');
-    script.id = 'goong-js-script';
-    script.src = GOONG_JS_URL;
-    script.async = true;
-    script.onload = () => resolve(window.goongjs);
-    script.onerror = reject;
-    document.body.appendChild(script);
-  });
-
-  return window.__goongJsPromise;
-};
-
-const geocodeAddress = async (address: string, apiKey: string): Promise<LngLat | null> => {
-  const response = await fetch(`https://rsapi.goong.io/Geocode?address=${encodeURIComponent(address)}&api_key=${apiKey}`);
-  if (!response.ok) return null;
-
-  const data = await response.json();
-  const location = data?.results?.[0]?.geometry?.location;
-  if (typeof location?.lat !== 'number' || typeof location?.lng !== 'number') return null;
-
-  return [location.lng, location.lat];
-};
-
-const decodePolyline = (encoded: string): LngLat[] => {
-  let index = 0;
-  let lat = 0;
-  let lng = 0;
-  const coordinates: LngLat[] = [];
-
-  while (index < encoded.length) {
-    let shift = 0;
-    let result = 0;
-    let byte = 0;
-
-    do {
-      byte = encoded.charCodeAt(index++) - 63;
-      result |= (byte & 0x1f) << shift;
-      shift += 5;
-    } while (byte >= 0x20);
-
-    lat += result & 1 ? ~(result >> 1) : result >> 1;
-    shift = 0;
-    result = 0;
-
-    do {
-      byte = encoded.charCodeAt(index++) - 63;
-      result |= (byte & 0x1f) << shift;
-      shift += 5;
-    } while (byte >= 0x20);
-
-    lng += result & 1 ? ~(result >> 1) : result >> 1;
-    coordinates.push([lng / 1e5, lat / 1e5]);
+const buildSyntheticRoute = (origin: LngLat, destination: LngLat): LngLat[] => {
+  const steps = 18;
+  const route: LngLat[] = [];
+  for (let index = 0; index <= steps; index += 1) {
+    const ratio = index / steps;
+    const lng = origin[0] + (destination[0] - origin[0]) * ratio;
+    const lat = origin[1] + (destination[1] - origin[1]) * ratio;
+    route.push([lng, lat]);
   }
-
-  return coordinates;
-};
-
-const getDirections = async (origin: LngLat, destination: LngLat, apiKey: string): Promise<LngLat[]> => {
-  const url = new URL('https://rsapi.goong.io/Direction');
-  url.searchParams.set('origin', `${origin[1]},${origin[0]}`);
-  url.searchParams.set('destination', `${destination[1]},${destination[0]}`);
-  url.searchParams.set('vehicle', 'car');
-  url.searchParams.set('api_key', apiKey);
-
-  const response = await fetch(url.toString());
-  if (!response.ok) return [origin, destination];
-
-  const data = await response.json();
-  const points = data?.routes?.[0]?.overview_polyline?.points;
-  return points ? decodePolyline(points) : [origin, destination];
+  return route;
 };
 
 const getRoutePoint = (route: LngLat[], progressPercent: number): LngLat => {
@@ -722,27 +668,31 @@ const getRouteSlice = (route: LngLat[], progressPercent: number): LngLat[] => {
   return route;
 };
 
-const createMarkerElement = (label: string, helper: string, color: string) => {
-  const element = document.createElement('div');
-  element.className = 'goong-tracking-marker';
-  element.style.setProperty('--marker-color', color);
-  element.innerHTML = `
-    <div class="goong-tracking-marker-label">${helper}</div>
-    <div class="goong-tracking-marker-pin">${label}</div>
-    <div class="goong-tracking-marker-tip"></div>
-  `;
-  return element;
+const TrackingMapBounds: React.FC<{
+  origin: LngLat;
+  destination: LngLat;
+  packagePosition: LngLat;
+}> = ({ origin, destination, packagePosition }) => {
+  const map = useMap();
+  const hasFitRef = useRef(false);
+
+  useEffect(() => {
+    if (hasFitRef.current) return;
+    const bounds = L.latLngBounds(
+      L.latLng(origin[1], origin[0]),
+      L.latLng(destination[1], destination[0]),
+    );
+    bounds.extend(L.latLng(packagePosition[1], packagePosition[0]));
+    if (bounds.isValid()) {
+      map.fitBounds(bounds, { padding: [56, 56], maxZoom: 14, animate: false });
+      hasFitRef.current = true;
+    }
+  }, [map, origin, destination, packagePosition]);
+
+  return null;
 };
 
-const createCheckpointElement = (title: string, color: string, active: boolean) => {
-  const element = document.createElement('div');
-  element.className = active ? 'goong-route-checkpoint goong-route-checkpoint-active' : 'goong-route-checkpoint';
-  element.style.setProperty('--checkpoint-color', color);
-  element.title = title;
-  return element;
-};
-
-const GoongMapLayer = ({
+const LeafletTrackingMap = ({
   checkpoints,
   currentStepTitle,
   deliveryAddress,
@@ -757,184 +707,74 @@ const GoongMapLayer = ({
   progressPercent: number;
   trackingLoading: boolean;
 }) => {
-  const containerRef = useRef<HTMLDivElement | null>(null);
   const [mapReady, setMapReady] = useState(false);
-  const [mapError, setMapError] = useState(false);
-  const [mapNotice, setMapNotice] = useState<string | null>(null);
+
+  const origin = DEFAULT_PICKUP_POINT;
+  const destination = DEFAULT_DELIVERY_POINT;
+  const route = useMemo(() => buildSyntheticRoute(origin, destination), [origin, destination]);
+  const packagePosition = useMemo(() => getRoutePoint(route, progressPercent), [route, progressPercent]);
+  const completedRoute = useMemo(() => getRouteSlice(route, progressPercent), [route, progressPercent]);
 
   useEffect(() => {
-    const maptilesKey = import.meta.env.VITE_GOONG_MAPTILES_KEY as string | undefined;
-    const apiKey = import.meta.env.VITE_GOONG_API_KEY as string | undefined;
-
-    if (!containerRef.current || !maptilesKey || !apiKey) {
-      setMapReady(false);
-      setMapError(true);
-      setMapNotice('Chưa cấu hình Goong Map key cho frontend.');
-      return;
-    }
-
-    let cancelled = false;
-    let map: any;
-
-    setMapError(false);
-    setMapReady(false);
-    setMapNotice(null);
-
-    const initMap = async () => {
-      try {
-        const goongjs = await loadGoongJs();
-        if (!goongjs || cancelled || !containerRef.current) return;
-
-        const [originGeocode, destinationGeocode] = await Promise.all([
-          pickupAddress ? geocodeAddress(pickupAddress, apiKey) : Promise.resolve(null),
-          deliveryAddress ? geocodeAddress(deliveryAddress, apiKey) : Promise.resolve(null),
-        ]);
-
-        if (cancelled) {
-          return;
-        }
-
-        const origin = originGeocode ?? DEFAULT_PICKUP_POINT;
-        const destination = destinationGeocode ?? DEFAULT_DELIVERY_POINT;
-
-        if (!originGeocode || !destinationGeocode) {
-          setMapNotice('Địa chỉ đơn hàng chưa có tọa độ chính xác, đang dùng vị trí ước tính để test tuyến đường.');
-        }
-
-        const route = await getDirections(origin, destination, apiKey);
-        const packagePosition = getRoutePoint(route, progressPercent);
-        const completedRoute = getRouteSlice(route, progressPercent);
-
-        goongjs.accessToken = maptilesKey;
-        map = new goongjs.Map({
-          center: packagePosition,
-          container: containerRef.current,
-          style: `https://tiles.goong.io/assets/goong_map_web.json?api_key=${maptilesKey}`,
-          zoom: 11,
-        });
-
-        // Suppress specific harmless errors from the default goong style
-        map.on('error', (e: any) => {
-          if (e?.error?.message?.includes('Source layer "trees" does not exist')) {
-            // Ignore this specific style configuration error from goong backend
-            return;
-          }
-          console.warn('Goong Map Error:', e);
-        });
-
-        map.on('styleimagemissing', (e: any) => {
-          const id = e.id;
-          if (id) {
-            // Provide a 1x1 transparent image to silence missing image warnings like "café"
-            map.addImage(id, { width: 1, height: 1, data: new Uint8Array(4) });
-          }
-        });
-
-        map.on('load', () => {
-          if (cancelled) return;
-
-          map.addSource('tracking-route', {
-            data: {
-              geometry: {
-                coordinates: route,
-                type: 'LineString',
-              },
-              properties: {},
-              type: 'Feature',
-            },
-            type: 'geojson',
-          });
-
-          map.addLayer({
-            id: 'tracking-route-line',
-            layout: {
-              'line-cap': 'round',
-              'line-join': 'round',
-            },
-            paint: {
-              'line-color': '#94a3b8',
-              'line-opacity': 0.72,
-              'line-width': 7,
-            },
-            source: 'tracking-route',
-            type: 'line',
-          });
-
-          map.addSource('tracking-completed-route', {
-            data: {
-              geometry: {
-                coordinates: completedRoute,
-                type: 'LineString',
-              },
-              properties: {},
-              type: 'Feature',
-            },
-            type: 'geojson',
-          });
-
-          map.addLayer({
-            id: 'tracking-completed-route-line',
-            layout: {
-              'line-cap': 'round',
-              'line-join': 'round',
-            },
-            paint: {
-              'line-color': '#2563eb',
-              'line-width': 6,
-            },
-            source: 'tracking-completed-route',
-            type: 'line',
-          });
-
-          new goongjs.Marker({ anchor: 'bottom', element: createMarkerElement('Gửi', 'Điểm lấy hàng', '#2563eb') }).setLngLat(origin).addTo(map);
-          new goongjs.Marker({ anchor: 'bottom', element: createMarkerElement('Nhận', 'Điểm giao', '#059669') }).setLngLat(destination).addTo(map);
-          checkpoints
-            .filter((checkpoint) => checkpoint.percent > 0 && checkpoint.percent < 100)
-            .forEach((checkpoint) => {
-              const point = getRoutePoint(route, checkpoint.percent);
-              const color = checkpoint.isCurrent ? '#0f766e' : checkpoint.isCompleted ? '#2563eb' : '#94a3b8';
-              new goongjs.Marker({
-                anchor: 'center',
-                element: createCheckpointElement(checkpoint.title, color, checkpoint.isCurrent),
-              }).setLngLat(point).addTo(map);
-            });
-            
-          const createTruckMarker = () => {
-            const el = document.createElement('div');
-            el.className = 'grid h-12 w-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-4 border-white bg-blue-700 text-blue-50 shadow-xl transition-all';
-            el.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17h4V5H2v12h3"/><path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h2"/><path d="M14 17h-4"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>';
-            return el;
-          };
-          new goongjs.Marker({ anchor: 'center', element: createTruckMarker() }).setLngLat(packagePosition).addTo(map);
-
-          const bounds = new goongjs.LngLatBounds(origin, origin);
-          route.forEach((point) => bounds.extend(point));
-          bounds.extend(destination);
-          map.fitBounds(bounds, { padding: 56, maxZoom: 14 });
-          map.resize();
-          window.setTimeout(() => map.resize(), 120);
-          setMapReady(true);
-        });
-      } catch {
-        if (!cancelled) setMapError(true);
-      }
-    };
-
-    initMap();
-
-    return () => {
-      cancelled = true;
-      if (map) map.remove();
-    };
-  }, [checkpoints, deliveryAddress, pickupAddress, progressPercent]);
-
-  if (mapError) {
-    return null;
-  }
+    const timer = window.setTimeout(() => setMapReady(true), 80);
+    return () => window.clearTimeout(timer);
+  }, [origin, destination]);
 
   return (
     <div className="absolute inset-0 z-20 bg-white">
-      <div ref={containerRef} className="h-full w-full" />
+      <MapContainer
+        center={[origin[1], origin[0]]}
+        zoom={12}
+        scrollWheelZoom={false}
+        style={{ height: '100%', width: '100%' }}
+        attributionControl={false}
+      >
+        <TileLayer url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png" />
+
+        <TrackingMapBounds origin={origin} destination={destination} packagePosition={packagePosition} />
+
+        <Polyline
+          positions={route.map(([lng, lat]) => [lat, lng] as [number, number])}
+          pathOptions={{ color: '#94a3b8', weight: 6, opacity: 0.7, dashArray: '6 8' }}
+        />
+
+        <Polyline
+          positions={completedRoute.map(([lng, lat]) => [lat, lng] as [number, number])}
+          pathOptions={{ color: '#2563eb', weight: 6, opacity: 1 }}
+        />
+
+        <Marker position={[origin[1], origin[0]]} icon={pickupIcon} />
+
+        <Marker position={[destination[1], destination[0]]} icon={deliveryIcon} />
+
+        {checkpoints
+          .filter((checkpoint) => checkpoint.percent > 0 && checkpoint.percent < 100)
+          .map((checkpoint, index) => {
+            const point = getRoutePoint(route, checkpoint.percent);
+            const color = checkpoint.isCurrent
+              ? '#0f766e'
+              : checkpoint.isCompleted
+                ? '#2563eb'
+                : '#94a3b8';
+            const isCurrent = checkpoint.isCurrent;
+            const icon = L.divIcon({
+              className: 'leaflet-tracking-checkpoint',
+              html: `<div style="background:${color};color:#fff;width:${
+                isCurrent ? 22 : 14
+              }px;height:${isCurrent ? 22 : 14}px;border-radius:9999px;border:${
+                isCurrent ? 4 : 3
+              }px solid #fff;box-shadow:0 4px 10px rgba(15,23,42,.35);display:grid;place-items:center;font-size:10px;font-weight:800">${
+                isCurrent ? checkpoint.title.charAt(0).toUpperCase() : ''
+              }</div>`,
+              iconSize: [isCurrent ? 22 : 14, isCurrent ? 22 : 14],
+              iconAnchor: [isCurrent ? 11 : 7, isCurrent ? 11 : 7],
+            });
+            return <Marker key={`${checkpoint.title}-${index}`} position={[point[1], point[0]]} icon={icon} />;
+          })}
+
+        <Marker position={[packagePosition[1], packagePosition[0]]} icon={truckIcon} />
+      </MapContainer>
+
       {!mapReady && (
         <div className="absolute inset-0 grid place-items-center bg-white/90 backdrop-blur-sm">
           <div className="rounded-lg border border-blue-100 bg-white px-4 py-3 text-center shadow-sm">
@@ -957,15 +797,13 @@ const GoongMapLayer = ({
           Nhận
         </span>
       </div>
-      {mapNotice && mapReady && (
-        <div className="pointer-events-none absolute right-4 top-4 max-w-[260px] rounded-lg border border-amber-200 bg-amber-50/95 px-3 py-2 text-xs font-bold leading-relaxed text-amber-800 shadow-sm backdrop-blur">
-          {mapNotice}
-        </div>
-      )}
       <div className="pointer-events-none absolute bottom-4 left-4 right-4 rounded-lg border border-white/80 bg-white/95 p-3 shadow-sm backdrop-blur">
-        <p className="text-xs font-black uppercase text-slate-500">Vị trí trên Goong Map</p>
+        <p className="text-xs font-black uppercase text-slate-500">Vị trí trên bản đồ</p>
         <p className="mt-1 line-clamp-1 text-sm font-black text-slate-950">
           {trackingLoading ? 'Đang tải bản đồ...' : currentStepTitle}
+        </p>
+        <p className="mt-1 text-[11px] font-semibold text-slate-500">
+          Từ: {pickupAddress ?? 'Đang cập nhật'} → Đến: {deliveryAddress ?? 'Đang cập nhật'}
         </p>
       </div>
     </div>

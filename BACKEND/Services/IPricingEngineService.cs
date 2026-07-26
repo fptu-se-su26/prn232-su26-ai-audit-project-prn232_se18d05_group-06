@@ -19,8 +19,12 @@ namespace BACKEND.Services
         public double DistanceKm { get; set; }
         public decimal StandardPrice { get; set; }
         public decimal ExpressPrice { get; set; }
+        public decimal BasePrice { get; set; }
+        public decimal DiscountPercent { get; set; }
+        public string TierName { get; set; } = "Tiêu chuẩn";
         public string StandardTime { get; set; } = string.Empty;
         public string ExpressTime { get; set; } = string.Empty;
+        public string PricingMode { get; set; } = "STANDARD";
     }
 
     public interface IPricingEngineService

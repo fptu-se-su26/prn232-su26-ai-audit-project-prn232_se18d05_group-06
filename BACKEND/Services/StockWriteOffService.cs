@@ -32,7 +32,8 @@ public class StockWriteOffService : IStockWriteOffService
     // ============================================================
     public async Task<StockWriteOffOptionsDto> GetOptionsAsync()
     {
-        var skus = await _context.Inventories
+        // SKU đang có tồn kho (>0) — dùng cho dropdown thanh lý.
+        var skusWithStock = await _context.Inventories
             .Where(i => i.Quantity > 0 && i.Sku != null)
             .Select(i => i.Sku!)
             .Distinct()
@@ -44,6 +45,22 @@ public class StockWriteOffService : IStockWriteOffService
             })
             .OrderBy(s => s.Skucode)
             .ToListAsync();
+
+        // Toàn bộ SKU đang active — kể cả SKU mới đăng ký ở UC012 chưa nhập kho.
+        // FE dùng để tra cứu + hiển thị hướng dẫn nhập kho.
+        var allActiveSkus = await _context.Skus
+            .Where(s => s.IsActive == true)
+            .Select(s => new WriteOffSkuOptionDto
+            {
+                Skuid = s.Skuid,
+                Skucode = s.Skucode ?? string.Empty,
+                ProductName = s.ProductName ?? string.Empty
+            })
+            .OrderBy(s => s.Skucode)
+            .ToListAsync();
+
+        var skusWithStockIds = new HashSet<int>(skusWithStock.Select(s => s.Skuid));
+        var availableSkusWithoutStock = allActiveSkus.Count(s => !skusWithStockIds.Contains(s.Skuid));
 
         var bins = await _context.Inventories
             .Include(i => i.Bin)
@@ -70,7 +87,13 @@ public class StockWriteOffService : IStockWriteOffService
             .OrderBy(b => b.BinCode)
             .ToListAsync();
 
-        return new StockWriteOffOptionsDto { Skus = skus, Bins = bins };
+        return new StockWriteOffOptionsDto
+        {
+            Skus = skusWithStock,
+            Bins = bins,
+            AvailableSkus = allActiveSkus,
+            AvailableSkusWithoutStock = availableSkusWithoutStock,
+        };
     }
 
     // ============================================================

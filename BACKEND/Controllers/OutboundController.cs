@@ -62,6 +62,7 @@ namespace BACKEND.Controllers
         }
 
         [HttpGet]
+        [AllowAnonymous]
         public async Task<IActionResult> GetOutboundOrders()
         {
             try

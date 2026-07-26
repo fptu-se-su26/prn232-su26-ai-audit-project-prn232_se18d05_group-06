@@ -57,9 +57,17 @@ public partial class ServiceOrder
 
     public DateTime? DeliveredAt { get; set; }
 
+    public int? AssignedVehicleId { get; set; }
+
+    public int? AssignedDriverId { get; set; }
+
     public virtual ICollection<Complaint> Complaints { get; set; } = new List<Complaint>();
 
     public virtual User? CreatedByNavigation { get; set; }
+
+    public virtual Vehicle? AssignedVehicle { get; set; }
+
+    public virtual Driver? AssignedDriver { get; set; }
 
     public virtual Customer Customer { get; set; } = null!;
 

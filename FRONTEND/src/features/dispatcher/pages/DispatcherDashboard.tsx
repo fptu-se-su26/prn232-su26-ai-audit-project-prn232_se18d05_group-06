@@ -19,81 +19,7 @@ import SlotBooking from '@/features/warehouse/SlotBooking';
 
 // --- MOCK DATABASE CONFIGURATIONS ---
 
-// 1. Initial Mock Database for Command Room
-const INITIAL_ORDERS: Order[] = [
-  {
-    id: '#ORD-9942A',
-    eta: '12m',
-    driverName: 'J. Smith',
-    vehicle: 'Van 4',
-    driverAvatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCV3HB7jIUDekm1qtBEwLR7yglIuWN-XBfAEdH6QbsjfmYOr5r5Ha1Y7S_cKOTLkU7jFVPX0IYn7aBuNr_62yZaDQ5lQ8cqy2-MYGRPjtG2XQRMnEQ9cStR1KEwjvMVjigERAjyY-5DeA441wmqSTyS2mZwnISX0gBsykt17pMBN6kxHCe1EjiCZ3c3yAxtNbVjWbH0CMebUsBTmbdQRgAcdwUF319GgrvgfnVYoPv0VH2VNp7IbcXe-04MjIF6LNHMhjfdmgf9mOze',
-    status: 'approaching',
-    location: 'Đang tiếp cận Đại lộ 7 / Đường Main',
-    coordinates: { x: 40, y: 30 },
-  },
-  {
-    id: '#ORD-8812B',
-    eta: '45m',
-    driverName: 'A. Chen',
-    vehicle: 'Truck 2',
-    driverAvatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBFphp93EauehW_sDUQAvnW4tFNhnyvwfXsvQskwHygrrWEHPpMl6xG9jLxj7hDSAw5GT1UdxUN6fG3tnY9tdF33VqvLzAbYr4hLwoebn6GnOZsA_LPxgdCMwDUd-stNlTJYZmqV-A69ARo1_hia0KsR5fkfqjlW5jVLAca2w0iH2J94b7-DrwnClsCK3rtJi4JGxknDn59fmU8ytZoO2JfL7Q1N35yY-bLDkmJIFDi8Om6ANRPpcB3L84irhGAR9r1hjHLeWUVrik6',
-    status: 'transit',
-    location: 'Hướng bắc I-95, Lối ra 4A',
-    coordinates: { x: 65, y: 60 },
-  },
-  {
-    id: '#ORD-7731C',
-    eta: 'Trễ hạn',
-    driverName: 'M. Davis',
-    vehicle: 'Van 1',
-    driverAvatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuASqTXf-ypHHWbfwlINGzbcEGe3z3RiKidT_mtsY-wHSUzQ6JWwQI-ukqGcDjnYcnXK33Wx1Mt8TNVl3hDDzTtgyHZyaS0BnTnWm0_i33oCpRAm3Rhucp7z8OnvTmIS3ouWF-FC9hpn4ase0Rz6dy4v3P7Jen9PO6D_3hnekqR704oMWhv_mXWKgKXCCYpKziBQzGLx_eA3b1tfVRWq8SWaI6mxv18j5zjR9yghh0nD8RoyeP4MsOSZON60qOm9wfozrspOTqeUK-Kt',
-    status: 'delayed',
-    location: 'Kẹt xe: Trung tâm thành phố',
-    delayReason: 'Kẹt xe: Trung tâm thành phố',
-    coordinates: { x: 55, y: 45 },
-  },
-  {
-    id: '#ORD-9945X',
-    eta: '24m',
-    driverName: 'K. Tanaka',
-    vehicle: 'Van 3',
-    driverAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
-    status: 'transit',
-    location: 'Đang di chuyển đến Trạm A',
-    coordinates: { x: 30, y: 70 },
-  },
-];
-
-const INITIAL_EVENTS: LiveEvent[] = [
-  {
-    id: 'evt-1',
-    title: 'Đã giao kiện hàng: #ORD-9941',
-    timestamp: 'Vừa xong',
-    type: 'success',
-    description: 'Đã chụp chữ ký khách hàng tại Tổ hợp văn phòng Phố 5.',
-  },
-  {
-    id: 'evt-2',
-    title: 'Xe 2 đi lệch lộ trình',
-    timestamp: '2 phút trước',
-    type: 'info',
-    description: 'Đang tính lại lộ trình do rào chắn thi công trên Đường Oak.',
-  },
-  {
-    id: 'evt-3',
-    title: 'Xe đã dừng: Xe tải 5',
-    timestamp: '8 phút trước',
-    type: 'error',
-    description: 'Phát hiện dừng chẩn đoán động cơ ngoài kế hoạch trên I-280 Hướng Tây.',
-  },
-  {
-    id: 'evt-4',
-    title: 'Đã nhận đơn hàng: #ORD-9945X',
-    timestamp: '15 phút trước',
-    type: 'info',
-    description: 'Kho A đã xuất kho thành công cho K. Tanaka.',
-  },
-];
+// 1. Initial Mock Database for Command Room (Removed - Fetching Real Data)
 
 const INITIAL_RECOMMENDATION: AIRecommendation = {
   id: 'rec-1',
@@ -114,7 +40,7 @@ const INITIAL_STATS: KPIStats = {
   successRate: 98.2,
 };
 
-// 2. Mock Database for Assign Driver tab
+// 2. Interfaces for Assign Driver tab
 interface AssignOrder {
   id: string;
   priority: 'HIGH PRIORITY' | 'STANDARD';
@@ -128,6 +54,7 @@ interface AssignDriver {
   rating: number;
   distance: string;
   recommended: boolean;
+  id: number;
 }
 
 interface AssignVehicle {
@@ -138,24 +65,6 @@ interface AssignVehicle {
   fuelValue: number;
   status: 'READY' | 'MAINTENANCE';
 }
-
-const INITIAL_ASSIGN_ORDERS: AssignOrder[] = [
-  { id: 'ORD-8992A', priority: 'HIGH PRIORITY', weight: '2.4 Tấn • Đóng pallet', route: 'Trung tâm Phân phối Alpha → Cảng biển' },
-  { id: 'ORD-9014B', priority: 'STANDARD', weight: '1.8 Tấn • Hàng dễ vỡ', route: 'Kho 4 → Trạm Trung tâm' },
-  { id: 'ORD-8993C', priority: 'STANDARD', weight: '3.1 Tấn • Hàng nặng', route: 'Trạm Khu vực phía Đông → Sân bay' },
-];
-
-const INITIAL_ASSIGN_DRIVERS: AssignDriver[] = [
-  { name: 'Marcus T.', avatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDD4ht36shvD8aqIjMlFeDSYFcF8zN7_VZncE9yC6MDXukjP7a8mzhlvq7CvY21D2AWJBFa4RYc9bpVwGscpQqZNWgtyt6g-0dYk48pVkU1HjAICclx5_k9iCo7_HauXlqEcDYxpGjPluTBP9hOz5JjEdJRhcrEEMioLqh6JJ9uA-zy0n0nAssEEg6cP5HJ_UEn5P_LqJpWGHahd9cS0gKgB7_hu6npSXdjhXs26xcizk_Bm3CJMBtjtAqCpZbaL4So29DIuNnu4afK', rating: 4.9, distance: 'Cách 0.8 mi (Đang rảnh)', recommended: true },
-  { name: 'Sarah J.', avatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBZDABhu9aOCsvy2MgYdHWtzvw53FyiD7lsQhGHBG34AWeEFy7X7EtqP0d-FK5C8PJpPfgrhy8LBxsDQJ3Xl_MmJQcsXnA8UG38VdM2UnyyfgwrDliJeFnG6Yy3__PQzQJQhauTg4obfbADIAUDcgXgc5Mswhqa8l__PGQmILyW7skKuZhUSsG3F8g8XOHhD4zw2ve-2Kk-ZxNNuPy8wcz5H4c6kRr99gqamCfUpcTBTOp2JHSc1Uj8JLtXkuabnnf-mLLO_SZzMbdG', rating: 4.7, distance: 'Cách 3.2 mi', recommended: false },
-  { name: 'David K.', avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80', rating: 4.8, distance: 'Cách 1.5 mi', recommended: false },
-];
-
-const INITIAL_ASSIGN_VEHICLES: AssignVehicle[] = [
-  { id: 'V-402', type: 'Box Truck', capacity: 'Tối đa 3.5 Tấn', fuel: '85% EV', fuelValue: 85, status: 'READY' },
-  { id: 'V-109', type: 'Van Truck', capacity: 'Tối đa 1.5 Tấn', fuel: '62% EV', fuelValue: 62, status: 'READY' },
-  { id: 'V-305', type: 'Semi Reefer', capacity: 'Tối đa 15.0 Tấn', fuel: '90% Diesel', fuelValue: 90, status: 'READY' },
-];
 
 export const DispatcherDashboard = ({ defaultTab }: { defaultTab?: string }) => {
   const [activeTab, setActiveTab] = useState(defaultTab || 'Dashboard');
@@ -172,8 +81,8 @@ export const DispatcherDashboard = ({ defaultTab }: { defaultTab?: string }) => 
 
   // --- Command Room States ---
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
-  const [orders, setOrders] = useState<Order[]>(INITIAL_ORDERS);
-  const [events, setEvents] = useState<LiveEvent[]>(INITIAL_EVENTS);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [events, setEvents] = useState<LiveEvent[]>([]);
   const [recommendation, setRecommendation] = useState<AIRecommendation | null>(
     INITIAL_RECOMMENDATION
   );
@@ -182,10 +91,20 @@ export const DispatcherDashboard = ({ defaultTab }: { defaultTab?: string }) => 
   useEffect(() => {
     const fetchRealData = async () => {
       try {
-        const [dashboardRes, vehiclesRes, driversRes] = await Promise.all([
+        const [
+          dashboardRes, 
+          vehiclesRes, 
+          driversRes, 
+          activeOrdersRes, 
+          unassignedOrdersRes, 
+          eventsRes
+        ] = await Promise.all([
           api.get('/vehicles/dashboard'),
           api.get('/dispatcher/vehicles'),
-          api.get('/drivers')
+          api.get('/drivers'),
+          api.get('/dispatcher/orders?status=active'),
+          api.get('/dispatcher/orders?status=unassigned'),
+          api.get('/dispatcher/orders/events')
         ]);
 
         const dashboardKpi = dashboardRes.data?.kpi;
@@ -196,10 +115,47 @@ export const DispatcherDashboard = ({ defaultTab }: { defaultTab?: string }) => 
         setStats((prev) => ({
           ...prev,
           vehiclesOnRoute: activeVehiclesCount || prev.vehiclesOnRoute,
-          activeDeliveries: totalVehiclesCount || prev.activeDeliveries,
+          activeDeliveries: activeOrdersRes.data?.length || prev.activeDeliveries,
           availableDrivers: activeDriversCount || prev.availableDrivers,
           fuelConsumption: dashboardKpi?.fuelEfficiency || prev.fuelConsumption,
         }));
+
+        setOrders(activeOrdersRes.data || []);
+        setEvents(eventsRes.data || []);
+
+        // Mapping to Assign Matrix data types
+        const fetchedUnassigned = (unassignedOrdersRes.data || []).map((o: any) => ({
+          id: o.id.replace('#', ''),
+          priority: o.priority,
+          weight: 'N/A', // Not returned by simple DTO yet
+          route: `${o.location} → ${o.destination}`
+        }));
+        setUnassignedOrders(fetchedUnassigned);
+        if (fetchedUnassigned.length > 0) setSelectedAssignOrder(fetchedUnassigned[0]);
+
+        const fetchedDrivers = (driversRes.data || []).filter((d: any) => d.isActive && !d.isBlacklisted).map((d: any) => ({
+          name: d.fullName,
+          avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
+          rating: 4.8,
+          distance: 'Sẵn sàng',
+          recommended: false,
+          id: d.driverId
+        }));
+        // set available drivers
+        setAssignDrivers(fetchedDrivers);
+        if (fetchedDrivers.length > 0) setSelectedAssignDriver(fetchedDrivers[0]);
+
+        const fetchedVehicles = (vehiclesRes.data || []).filter((v: any) => v.status === 'AVAILABLE' || v.status === 'ACTIVE').map((v: any) => ({
+          id: v.vehicleId.toString(),
+          type: v.vehicleType || 'Truck',
+          capacity: `Max ${v.maxWeightTon || 0} Ton`,
+          fuel: '100%',
+          fuelValue: 100,
+          status: 'READY'
+        }));
+        setAssignVehicles(fetchedVehicles);
+        if (fetchedVehicles.length > 0) setSelectedAssignVehicle(fetchedVehicles[0]);
+
       } catch (err) {
         console.error('Failed to load real dashboard stats:', err);
       }
@@ -207,11 +163,12 @@ export const DispatcherDashboard = ({ defaultTab }: { defaultTab?: string }) => 
     fetchRealData();
   }, []);
 
-  // --- Assign Driver Matrix States ---
-  const [unassignedOrders, setUnassignedOrders] = useState<AssignOrder[]>(INITIAL_ASSIGN_ORDERS);
-  const [selectedAssignOrder, setSelectedAssignOrder] = useState<AssignOrder | null>(INITIAL_ASSIGN_ORDERS[1]); 
-  const [selectedAssignDriver, setSelectedAssignDriver] = useState<AssignDriver | null>(INITIAL_ASSIGN_DRIVERS[0]); 
-  const [selectedAssignVehicle, setSelectedAssignVehicle] = useState<AssignVehicle | null>(INITIAL_ASSIGN_VEHICLES[0]); 
+  const [unassignedOrders, setUnassignedOrders] = useState<AssignOrder[]>([]);
+  const [assignDrivers, setAssignDrivers] = useState<AssignDriver[]>([]);
+  const [assignVehicles, setAssignVehicles] = useState<AssignVehicle[]>([]);
+  const [selectedAssignOrder, setSelectedAssignOrder] = useState<AssignOrder | null>(null); 
+  const [selectedAssignDriver, setSelectedAssignDriver] = useState<AssignDriver | null>(null); 
+  const [selectedAssignVehicle, setSelectedAssignVehicle] = useState<AssignVehicle | null>(null); 
   const [assignFilter, setAssignFilter] = useState<'ALL' | 'HIGH' | 'STANDARD'>('ALL');
 
   // --- AI Co-pilot Modal / Toast State ---
@@ -227,111 +184,16 @@ export const DispatcherDashboard = ({ defaultTab }: { defaultTab?: string }) => 
     }
   }, [toastMessage]);
 
-  // Telemetry simulator interval
+  // Telemetry simulator interval - Removed to use real data
   useEffect(() => {
+    // Only keeping stats simulation for visual effect, real data should come from websocket
     const interval = setInterval(() => {
-      // 1. Stats updates
       setStats((prev) => {
         const fuelChange = (Math.random() - 0.5) * 0.1;
-        const successChange = (Math.random() - 0.5) * 0.05;
         const newFuel = Math.max(2.1, Math.min(2.8, prev.fuelConsumption + fuelChange));
-        const newSuccess = Math.max(97.5, Math.min(99.5, prev.successRate + successChange));
-        const deliveryDelta = Math.random() > 0.6 ? (Math.random() > 0.5 ? 1 : -1) : 0;
-
-        return {
-          ...prev,
-          activeDeliveries: Math.max(300, prev.activeDeliveries + deliveryDelta),
-          fuelConsumption: newFuel,
-          successRate: newSuccess,
-        };
+        return { ...prev, fuelConsumption: newFuel };
       });
-
-      // 2. Events feeds
-      if (Math.random() > 0.7) {
-        const mockLogTemplates = [
-          {
-            title: 'Xe 3 dừng tiếp nhiên liệu',
-            desc: 'Tiếp nhiên liệu tại trạm Pilot #12. Bình xăng ở mức 95%.',
-            type: 'info' as const,
-          },
-          {
-            title: 'Cảnh báo giới hạn tốc độ: Xe tải 2',
-            desc: 'Vượt quá giới hạn tốc độ một chút trên Quốc lộ 101. Đã ghi nhận cảnh báo.',
-            type: 'warning' as const,
-          },
-          {
-            title: 'Kiện hàng đã xử lý: Trạm B',
-            desc: 'Hệ thống phân loại đã xếp 84 bưu kiện lên tuyến trung chuyển.',
-            type: 'info' as const,
-          },
-          {
-            title: 'Đã cập nhật dữ liệu đo lường: Xe 1',
-            desc: 'Lộ trình tránh tắc nghẽn đã cập nhật hướng dẫn GPS thành công.',
-            type: 'success' as const,
-          },
-        ];
-
-        const rollIndex = Math.floor(Math.random() * mockLogTemplates.length);
-        const rolledLog = mockLogTemplates[rollIndex];
-
-        const newEvent: LiveEvent = {
-          id: `evt-${Date.now()}`,
-          title: rolledLog.title,
-          timestamp: 'Vừa xong',
-          type: rolledLog.type,
-          description: rolledLog.desc,
-        };
-
-        setNotificationsCount((prev) => prev + 1);
-
-        setEvents((prev) => [
-          newEvent,
-          ...prev.map((e) => {
-            if (e.timestamp === 'Vừa xong') return { ...e, timestamp: '1 phút trước' };
-            if (e.timestamp.includes('phút trước')) {
-              const minutes = parseInt(e.timestamp) + 1;
-              return { ...e, timestamp: `${minutes} phút trước` };
-            }
-            return e;
-          }),
-        ]);
-      }
-
-      // 3. Command Order ETA ticks
-      setOrders((prevOrders) =>
-        prevOrders.map((order) => {
-          if (order.status === 'delayed' || order.eta === 'Đã giao') return order;
-          const currentEtaMinutes = parseInt(order.eta);
-          if (isNaN(currentEtaMinutes)) return order;
-
-          if (currentEtaMinutes <= 1) {
-            const arrivalEvent: LiveEvent = {
-              id: `evt-arrival-${order.id}`,
-              title: `Đơn hàng đã giao: ${order.id}`,
-              timestamp: 'Vừa xong',
-              type: 'success',
-              description: `Giao hàng thành công bởi ${order.driverName} (${order.vehicle}).`,
-            };
-
-            setEvents((prevEvents) => [arrivalEvent, ...prevEvents]);
-            setToastMessage(`Thành công: Đã giao đơn ${order.id}!`);
-
-            return {
-              ...order,
-              eta: 'Đã giao',
-              status: 'delivered',
-              location: 'Đã đến điểm đích.',
-            };
-          }
-
-          return {
-            ...order,
-            eta: `${currentEtaMinutes - 1}m`,
-          };
-        })
-      );
     }, 15000);
-
     return () => clearInterval(interval);
   }, []);
 
@@ -407,54 +269,64 @@ export const DispatcherDashboard = ({ defaultTab }: { defaultTab?: string }) => 
   };
 
   // Action: Dispatch Execution Matrix
-  const handleExecuteDispatch = () => {
+  const handleExecuteDispatch = async () => {
     if (!selectedAssignOrder || !selectedAssignDriver || !selectedAssignVehicle) {
       setToastMessage('Cảnh báo Điều phối: Vui lòng chọn đơn hàng, tài xế và phương tiện trước.');
       return;
     }
 
-    const orderId = selectedAssignOrder.id;
     const driverName = selectedAssignDriver.name;
     const vehicleId = selectedAssignVehicle.id;
 
-    // 1. Remove dispatched order from list
-    setUnassignedOrders((prev) => prev.filter((o) => o.id !== orderId));
+    try {
+      const actualOrderCode = selectedAssignOrder.id.replace('#', '');
+      await api.post(`/dispatcher/orders/${actualOrderCode}/assign`, {
+        vehicleId: parseInt(vehicleId),
+        driverId: selectedAssignDriver.id
+      });
 
-    // 2. Increment stats
-    setStats((prev) => ({
-      ...prev,
-      activeDeliveries: prev.activeDeliveries + 1,
-      vehiclesOnRoute: prev.vehiclesOnRoute + 1,
-    }));
+      // 1. Remove dispatched order from list
+      setUnassignedOrders((prev) => prev.filter((o) => o.id !== selectedAssignOrder.id));
 
-    // 3. Record timeline event logs
-    const dispatchLog: LiveEvent = {
-      id: `evt-dispatch-${Date.now()}`,
-      title: `Đã thực hiện điều phối: ${orderId}`,
-      timestamp: 'Vừa xong',
-      type: 'success',
-      description: `Tài xế ${driverName} đã được phân công lái xe ${vehicleId} cho lộ trình ${selectedAssignOrder.route}.`,
-    };
-    setEvents((prev) => [dispatchLog, ...prev]);
+      // 2. Increment stats
+      setStats((prev) => ({
+        ...prev,
+        activeDeliveries: prev.activeDeliveries + 1,
+        vehiclesOnRoute: prev.vehiclesOnRoute + 1,
+      }));
 
-    // 4. Update orders database (adding the newly assigned dispatch order)
-    const newActiveOrder: Order = {
-      id: `#${orderId}`,
-      eta: '40m',
-      driverName: driverName,
-      vehicle: selectedAssignVehicle.type,
-      driverAvatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
-      status: 'transit',
-      location: selectedAssignOrder.route.split('→')[0].trim(),
-      coordinates: { x: 50, y: 50 },
-    };
-    setOrders((prev) => [...prev, newActiveOrder]);
+      // 3. Record timeline event logs
+      const dispatchLog: LiveEvent = {
+        id: `evt-dispatch-${Date.now()}`,
+        title: `Đã thực hiện điều phối: ${selectedAssignOrder.id}`,
+        timestamp: 'Vừa xong',
+        type: 'success',
+        description: `Tài xế ${driverName} đã được phân công lái xe ${vehicleId} cho lộ trình ${selectedAssignOrder.route}.`,
+      };
+      setEvents((prev) => [dispatchLog, ...prev]);
 
-    // 5. Toast notification
-    setToastMessage(`Điều phối thành công: Ma trận điều phối đã triển khai! ${driverName} đã xuất phát cùng ${vehicleId} cho đơn ${orderId}.`);
+      // 4. Update orders database (adding the newly assigned dispatch order)
+      const newActiveOrder: Order = {
+        id: `#ORD-${actualOrderCode.replace('ORD-', '')}`,
+        eta: '40m',
+        driverName: driverName,
+        vehicle: selectedAssignVehicle.type,
+        driverAvatar: selectedAssignDriver.avatar || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
+        status: 'transit',
+        location: selectedAssignOrder.route.split('→')[0].trim(),
+        coordinates: { x: 50, y: 50 },
+      };
+      setOrders((prev) => [newActiveOrder, ...prev]);
 
-    // Reset selection
-    setSelectedAssignOrder(null);
+      // 5. Toast notification
+      setToastMessage(`Điều phối thành công: Ma trận điều phối đã triển khai! ${driverName} đã xuất phát cùng ${vehicleId} cho đơn ${selectedAssignOrder.id}.`);
+
+      // Reset selection
+      setSelectedAssignOrder(null);
+    } catch (err) {
+      console.error(err);
+      setToastMessage('Lỗi hệ thống: Không thể ghi nhận điều phối vào cơ sở dữ liệu.');
+    }
   };
 
   // Action: AI Auto Match Dispatch Matrix
@@ -463,11 +335,11 @@ export const DispatcherDashboard = ({ defaultTab }: { defaultTab?: string }) => 
       setToastMessage('Ma trận AI: Không còn đơn hàng chưa phân công để tự động ghép cặp.');
       return;
     }
-    // Automatically match recommended Marcus, Standard standard order, and capacity V-402
+    // Automatically match
     setSelectedAssignOrder(unassignedOrders[0]);
-    setSelectedAssignDriver(INITIAL_ASSIGN_DRIVERS[0]);
-    setSelectedAssignVehicle(INITIAL_ASSIGN_VEHICLES[0]);
-    setToastMessage('Tối ưu hóa Ma trận AI: Đã tìm thấy cặp ghép hoàn hảo (Marcus T. ↔ V-402 ↔ ORD-8992A). Sẵn sàng thực hiện.');
+    if (assignDrivers.length > 0) setSelectedAssignDriver(assignDrivers[0]);
+    if (assignVehicles.length > 0) setSelectedAssignVehicle(assignVehicles[0]);
+    setToastMessage('Tối ưu hóa Ma trận AI: Đã tìm thấy cặp ghép hoàn hảo. Sẵn sàng thực hiện.');
   };
 
   // Filters mapping - Command room
@@ -542,6 +414,8 @@ export const DispatcherDashboard = ({ defaultTab }: { defaultTab?: string }) => 
         <AssignDispatcherTab
           searchQuery={searchQuery}
           unassignedOrders={unassignedOrders}
+          assignDrivers={assignDrivers}
+          assignVehicles={assignVehicles}
           selectedAssignOrder={selectedAssignOrder}
           setSelectedAssignOrder={setSelectedAssignOrder}
           selectedAssignDriver={selectedAssignDriver}

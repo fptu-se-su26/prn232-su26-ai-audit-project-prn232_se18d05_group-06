@@ -8,6 +8,7 @@ interface AssignOrder {
 }
 
 interface AssignDriver {
+  id: number;
   name: string;
   avatar: string;
   rating: number;
@@ -24,21 +25,13 @@ interface AssignVehicle {
   status: 'READY' | 'MAINTENANCE';
 }
 
-const INITIAL_ASSIGN_DRIVERS: AssignDriver[] = [
-  { name: 'Marcus T.', avatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDD4ht36shvD8aqIjMlFeDSYFcF8zN7_VZncE9yC6MDXukjP7a8mzhlvq7CvY21D2AWJBFa4RYc9bpVwGscpQqZNWgtyt6g-0dYk48pVkU1HjAICclx5_k9iCo7_HauXlqEcDYxpGjPluTBP9hOz5JjEdJRhcrEEMioLqh6JJ9uA-zy0n0nAssEEg6cP5HJ_UEn5P_LqJpWGHahd9cS0gKgB7_hu6npSXdjhXs26xcizk_Bm3CJMBtjtAqCpZbaL4So29DIuNnu4afK', rating: 4.9, distance: 'Cách 0.8 mi (Đang rảnh)', recommended: true },
-  { name: 'Sarah J.', avatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBZDABhu9aOCsvy2MgYdHWtzvw53FyiD7lsQhGHBG34AWeEFy7X7EtqP0d-FK5C8PJpPfgrhy8LBxsDQJ3Xl_MmJQcsXnA8UG38VdM2UnyyfgwrDliJeFnG6Yy3__PQzQJQhauTg4obfbADIAUDcgXgc5Mswhqa8l__PGQmILyW7skKuZhUSsG3F8g8XOHhD4zw2ve-2Kk-ZxNNuPy8wcz5H4c6kRr99gqamCfUpcTBTOp2JHSc1Uj8JLtXkuabnnf-mLLO_SZzMbdG', rating: 4.7, distance: 'Cách 3.2 mi', recommended: false },
-  { name: 'David K.', avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80', rating: 4.8, distance: 'Cách 1.5 mi', recommended: false },
-];
-
-const INITIAL_ASSIGN_VEHICLES: AssignVehicle[] = [
-  { id: 'V-402', type: 'Box Truck', capacity: 'Tối đa 3.5 Tấn', fuel: '85% EV', fuelValue: 85, status: 'READY' },
-  { id: 'V-109', type: 'Van Truck', capacity: 'Tối đa 1.5 Tấn', fuel: '62% EV', fuelValue: 62, status: 'READY' },
-  { id: 'V-305', type: 'Semi Reefer', capacity: 'Tối đa 15.0 Tấn', fuel: '90% Diesel', fuelValue: 90, status: 'READY' },
-];
+// Arrays removed in favor of real API data passed as props
 
 interface AssignDispatcherTabProps {
   searchQuery: string;
   unassignedOrders: AssignOrder[];
+  assignDrivers: AssignDriver[];
+  assignVehicles: AssignVehicle[];
   selectedAssignOrder: AssignOrder | null;
   setSelectedAssignOrder: (order: AssignOrder | null) => void;
   selectedAssignDriver: AssignDriver | null;
@@ -54,6 +47,8 @@ interface AssignDispatcherTabProps {
 export const AssignDispatcherTab: React.FC<AssignDispatcherTabProps> = ({
   searchQuery,
   unassignedOrders,
+  assignDrivers,
+  assignVehicles,
   selectedAssignOrder,
   setSelectedAssignOrder,
   selectedAssignDriver,
@@ -229,12 +224,12 @@ export const AssignDispatcherTab: React.FC<AssignDispatcherTabProps> = ({
 
           <div className="p-4 border-b border-white/5 flex justify-between items-center bg-[#0a1e35]/50 select-none shrink-0">
             <h3 className="font-label-caps text-label-caps text-[#d4e4fa] font-bold text-[10.5px] tracking-wider uppercase">
-              Tài xế Sẵn sàng ({INITIAL_ASSIGN_DRIVERS.length})
+              Tài xế Sẵn sàng ({assignDrivers.length})
             </h3>
             <span className="material-symbols-outlined text-slate-400" style={{ fontSize: '18px' }}>radar</span>
           </div>
           <div className="flex-1 overflow-y-auto p-2 space-y-2">
-            {INITIAL_ASSIGN_DRIVERS.map((driver) => {
+            {assignDrivers.map((driver) => {
               const isSelected = selectedAssignDriver?.name === driver.name;
 
               return (
@@ -299,12 +294,12 @@ export const AssignDispatcherTab: React.FC<AssignDispatcherTabProps> = ({
 
           <div className="p-4 border-b border-white/5 flex justify-between items-center bg-[#0a1e35]/50 select-none shrink-0">
             <h3 className="font-label-caps text-label-caps text-[#d4e4fa] font-bold text-[10.5px] tracking-wider uppercase">
-              Phương tiện tại bãi ({INITIAL_ASSIGN_VEHICLES.length})
+              Phương tiện tại bãi ({assignVehicles.length})
             </h3>
             <span className="material-symbols-outlined text-slate-400" style={{ fontSize: '18px' }}>local_shipping</span>
           </div>
           <div className="flex-1 overflow-y-auto p-2 space-y-2">
-            {INITIAL_ASSIGN_VEHICLES.map((vehicle) => {
+            {assignVehicles.map((vehicle) => {
               const isSelected = selectedAssignVehicle?.id === vehicle.id;
 
               return (
