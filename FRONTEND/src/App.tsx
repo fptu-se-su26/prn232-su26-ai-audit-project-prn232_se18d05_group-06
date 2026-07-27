@@ -49,10 +49,6 @@ import WarehouseStockAlerts from './features/warehouse/StockAlerts';
 import DeadStockDashboard from './features/admin/DeadStockDashboard';
 import StockLedger from './features/admin/StockLedger';
 import WarehouseInventoryAudit from './features/warehouse/InventoryAudit';
-import WarehouseReports from './features/warehouse/Reports';
-import WarehouseNotifications from './features/warehouse/Notifications';
-import WarehouseSettings from './features/warehouse/Settings';
-import WarehouseAIOCR from './features/warehouse/AIOCRScan';
 import WriteOff from './features/warehouse/WriteOff';
 import WriteOffApproval from './features/admin/WriteOffApproval';
 import GateCheckoutDashboard from './features/warehouse/GateCheckoutDashboard';
@@ -155,10 +151,6 @@ const App: React.FC = () => {
         <Route path={ROUTE_PATHS.WAREHOUSE_EXPORT} element={<RoleGuard allow={WAREHOUSE_ROLES}><WarehouseExport /></RoleGuard>} />
         <Route path={ROUTE_PATHS.WAREHOUSE_STOCK_ALERTS} element={<RoleGuard allow={WAREHOUSE_ROLES}><WarehouseStockAlerts /></RoleGuard>} />
         <Route path={ROUTE_PATHS.WAREHOUSE_INVENTORY_AUDIT} element={<RoleGuard allow={WAREHOUSE_ROLES}><WarehouseInventoryAudit /></RoleGuard>} />
-        <Route path={ROUTE_PATHS.WAREHOUSE_REPORTS} element={<RoleGuard allow={WAREHOUSE_ROLES}><WarehouseReports /></RoleGuard>} />
-        <Route path={ROUTE_PATHS.WAREHOUSE_NOTIFICATIONS} element={<RoleGuard allow={WAREHOUSE_ROLES}><WarehouseNotifications /></RoleGuard>} />
-        <Route path={ROUTE_PATHS.WAREHOUSE_SETTINGS} element={<RoleGuard allow={WAREHOUSE_ROLES}><WarehouseSettings /></RoleGuard>} />
-        <Route path={ROUTE_PATHS.WAREHOUSE_AI_OCR} element={<RoleGuard allow={WAREHOUSE_ROLES}><WarehouseAIOCR /></RoleGuard>} />
         <Route path={ROUTE_PATHS.WAREHOUSE_WRITE_OFF} element={<RoleGuard allow={WAREHOUSE_ROLES}><WriteOff /></RoleGuard>} />
         <Route path={ROUTE_PATHS.WAREHOUSE_SKU_REGISTRATION} element={<RoleGuard allow={WAREHOUSE_ROLES}><SkuRegistration audience="warehouse" /></RoleGuard>} />
 
@@ -181,10 +173,6 @@ const App: React.FC = () => {
         <Route path="/warehouse/export" element={<WarehouseExport />} />
         <Route path="/warehouse/stock-alerts" element={<WarehouseStockAlerts />} />
         <Route path="/warehouse/inventory-audit" element={<WarehouseInventoryAudit />} />
-        <Route path="/warehouse/reports" element={<WarehouseReports />} />
-        <Route path="/warehouse/notifications" element={<WarehouseNotifications />} />
-        <Route path="/warehouse/settings" element={<WarehouseSettings />} />
-        <Route path="/warehouse/ai-ocr" element={<WarehouseAIOCR />} />
         <Route path="/warehouse/write-off" element={<WriteOff />} />
         <Route path="/warehouse/gate-checkout" element={<GateCheckoutDashboard />} />
 

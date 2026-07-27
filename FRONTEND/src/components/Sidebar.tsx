@@ -6,7 +6,7 @@ interface MenuItem {
   label: string;
   icon: string;
   path: string;
-  group: 'workspace' | 'operations' | 'inventory' | 'system';
+  group: 'workspace' | 'operations' | 'inventory';
 }
 
 const menuItems: MenuItem[] = [
@@ -15,29 +15,23 @@ const menuItems: MenuItem[] = [
   { label: 'Import Goods', icon: 'input', path: ROUTE_PATHS.WAREHOUSE_IMPORT, group: 'operations' },
   { label: 'Export Goods', icon: 'output', path: ROUTE_PATHS.WAREHOUSE_EXPORT, group: 'operations' },
   { label: 'Transfer', icon: 'local_shipping', path: ROUTE_PATHS.WAREHOUSE_TRANSFER, group: 'operations' },
-  
+
   { label: 'Inventory', icon: 'inventory_2', path: ROUTE_PATHS.WAREHOUSE_INVENTORY, group: 'inventory' },
-  { label: 'AI OCR Scan', icon: 'document_scanner', path: ROUTE_PATHS.WAREHOUSE_AI_OCR, group: 'inventory' },
   { label: 'Audit & Check', icon: 'checklist', path: ROUTE_PATHS.WAREHOUSE_INVENTORY_AUDIT, group: 'inventory' },
   { label: 'Stock Alerts', icon: 'notifications_active', path: ROUTE_PATHS.WAREHOUSE_STOCK_ALERTS, group: 'inventory' },
   { label: 'Stock Ledger', icon: 'receipt_long', path: ROUTE_PATHS.WAREHOUSE_STOCK_LEDGER, group: 'inventory' },
   { label: 'Write-off', icon: 'delete_sweep', path: ROUTE_PATHS.WAREHOUSE_WRITE_OFF, group: 'inventory' },
   { label: 'SKU Registration', icon: 'qr_code_2', path: ROUTE_PATHS.WAREHOUSE_SKU_REGISTRATION, group: 'operations' },
-  { label: 'Reports', icon: 'assessment', path: ROUTE_PATHS.WAREHOUSE_REPORTS, group: 'inventory' },
-
-  { label: 'Notifications', icon: 'notifications', path: ROUTE_PATHS.WAREHOUSE_NOTIFICATIONS, group: 'system' },
-  { label: 'Settings', icon: 'settings', path: ROUTE_PATHS.WAREHOUSE_SETTINGS, group: 'system' },
 ];
 
 const groupLabels: Record<MenuItem['group'], string> = {
   workspace: 'Workspace',
   operations: 'Operations',
-  inventory: 'Inventory & AI',
-  system: 'System',
+  inventory: 'Inventory',
 };
 
 const mobileItems = menuItems.filter((item) =>
-  [ROUTE_PATHS.WAREHOUSE_DASHBOARD, ROUTE_PATHS.WAREHOUSE_GATE_CHECKOUT, ROUTE_PATHS.WAREHOUSE_INVENTORY, ROUTE_PATHS.WAREHOUSE_NOTIFICATIONS, ROUTE_PATHS.WAREHOUSE_SETTINGS].includes(item.path),
+  [ROUTE_PATHS.WAREHOUSE_DASHBOARD, ROUTE_PATHS.WAREHOUSE_GATE_CHECKOUT, ROUTE_PATHS.WAREHOUSE_INVENTORY].includes(item.path),
 );
 
 const Sidebar: React.FC = () => {
