@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { ROUTE_PATHS } from '../routes';
+import { NavLink, useNavigate } from 'react-router-dom'
+import { ROUTE_PATHS } from '../routes'
+import { clearAuthSession } from '../lib/authSession'
 
 interface MenuItem {
   label: string;

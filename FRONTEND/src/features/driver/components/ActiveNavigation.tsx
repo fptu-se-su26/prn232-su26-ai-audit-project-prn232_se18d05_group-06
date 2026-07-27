@@ -1,4 +1,41 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { MapContainer, TileLayer, Marker, Polyline, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+
+// Fix Leaflet icons
+delete (L.Icon.Default.prototype as any)._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
+  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+});
+
+const driverTruckIcon = new L.Icon({
+  iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-blue.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+  popupAnchor: [1, -34],
+  shadowSize: [41, 41]
+});
+
+const destinationIcon = new L.Icon({
+  iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+  popupAnchor: [1, -34],
+  shadowSize: [41, 41]
+});
+
+const MapRecenter: React.FC<{ center: [number, number] }> = ({ center }) => {
+  const map = useMap();
+  useEffect(() => {
+    map.flyTo(center, 14, { animate: true, duration: 1.5 });
+  }, [center, map]);
+  return null;
+};
 
 interface RouteStop {
   id: string;
@@ -34,12 +71,16 @@ export const ActiveNavigation: React.FC<ActiveNavigationProps> = ({
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [arriveState, setArriveState] = useState<'idle' | 'processing' | 'success'>('idle');
 
+  // Coords for map display (TP.HCM)
+  const driverPos: [number, number] = [10.8061, 106.6508]; // Tan Binh / Airport area
+  const destPos: [number, number] = [10.7719, 106.7042];  // Bitexco / Q1 area
+  const [mapCenter, setMapCenter] = useState<[number, number]>(driverPos);
+
   if (!isOpen) return null;
 
   const handleArriveClick = () => {
     setArriveState('processing');
     
-    // Play beep
     try {
       const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
       const oscillator = audioCtx.createOscillator();
@@ -56,7 +97,6 @@ export const ActiveNavigation: React.FC<ActiveNavigationProps> = ({
     setTimeout(() => {
       setArriveState('success');
       
-      // Play high success beep
       try {
         const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
         const oscillator = audioCtx.createOscillator();
@@ -79,38 +119,36 @@ export const ActiveNavigation: React.FC<ActiveNavigationProps> = ({
 
   return (
     <div className="fixed inset-0 h-screen w-screen overflow-hidden z-[90] font-body-md bg-[#e0e3e5] select-none pointer-events-auto">
-      {/* Map Canvas Background (Level 0) */}
-      <div 
-        aria-hidden="true" 
-        className="absolute inset-0 z-0 bg-[#e0e3e5]"
-        style={{
-          backgroundImage: `
-            linear-gradient(#d8dadc 2px, transparent 2px),
-            linear-gradient(90deg, #d8dadc 2px, transparent 2px),
-            linear-gradient(#f7f9fb 1px, transparent 1px),
-            linear-gradient(90deg, #f7f9fb 1px, transparent 1px)
-          `,
-          backgroundSize: '100px 100px, 100px 100px, 20px 20px, 20px 20px',
-          backgroundPosition: '-2px -2px, -2px -2px, -1px -1px, -1px -1px',
-        }}
-      >
-        {/* Simulated Map Routing Elements */}
-        <svg className="absolute inset-0 w-full h-full pointer-events-none" preserveAspectRatio="none" viewBox="0 0 100 100">
-          {/* Route Polyline (Kinetic Blue) */}
-          <path 
-            className="route-line path-line" 
-            d="M 20 80 Q 40 70, 50 50 T 80 20" 
-            fill="none" 
-            stroke="#004ac6" 
-            strokeLinecap="round" 
-            strokeWidth="1.5"
+      {/* Real Interactive Leaflet / Goong Map Canvas Background */}
+      <div className="absolute inset-0 z-0">
+        <MapContainer
+          center={driverPos}
+          zoom={14}
+          scrollWheelZoom={true}
+          style={{ height: '100%', width: '100%', zIndex: 0 }}
+          attributionControl={false}
+        >
+          {/* Goong / CartoDB Voyager map tiles */}
+          <TileLayer
+            url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
           />
-          {/* Delivery Destination Marker */}
-          <circle cx="80" cy="20" fill="#ba1a1a" r="2.5" stroke="#ffffff" strokeWidth="0.8"></circle>
-          {/* Current Location pulsing Marker */}
-          <circle cx="20" cy="80" fill="#004ac6" r="3.5"></circle>
-          <circle className="ping-animation" cx="20" cy="80" fill="#004ac6" opacity="0.25" r="10"></circle>
-        </svg>
+
+          <MapRecenter center={mapCenter} />
+
+          {/* Driver truck location */}
+          <Marker position={driverPos} icon={driverTruckIcon} />
+
+          {/* Destination location */}
+          <Marker position={destPos} icon={destinationIcon} />
+
+          {/* Route polyline */}
+          <Polyline
+            positions={[driverPos, [10.7900, 106.6800], destPos]}
+            color="#004ac6"
+            weight={6}
+            opacity={0.9}
+          />
+        </MapContainer>
       </div>
 
       {/* Navigation Overlay Header Card (Top - Level 2) */}
@@ -145,6 +183,7 @@ export const ActiveNavigation: React.FC<ActiveNavigationProps> = ({
         </button>
         {/* Re-center Map */}
         <button 
+          onClick={() => setMapCenter([driverPos[0], driverPos[1]])}
           aria-label="Re-center map" 
           className="w-[48px] h-[48px] bg-white text-[#434655] rounded-full shadow-[0_4px_12px_rgba(0,0,0,0.12)] flex items-center justify-center hover:bg-[#e6e8ea] transition-colors border border-[#c3c6d7] active:scale-95 duration-100"
         >

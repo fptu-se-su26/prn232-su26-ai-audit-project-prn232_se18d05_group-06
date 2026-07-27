@@ -25,7 +25,17 @@ interface AssignVehicle {
   status: 'READY' | 'MAINTENANCE';
 }
 
-// Arrays removed in favor of real API data passed as props
+const INITIAL_ASSIGN_DRIVERS: AssignDriver[] = [
+  { name: 'Marcus T.', avatar: 'https://ui-avatars.com/api/?name=Marcus+T&background=0f3554&color=fff', rating: 4.9, distance: 'Cách 0.8 mi (Đang rảnh)', recommended: true },
+  { name: 'Sarah J.', avatar: 'https://ui-avatars.com/api/?name=Sarah+J&background=0f3554&color=fff', rating: 4.7, distance: 'Cách 3.2 mi', recommended: false },
+  { name: 'David K.', avatar: 'https://ui-avatars.com/api/?name=David+K&background=0f3554&color=fff', rating: 4.8, distance: 'Cách 1.5 mi', recommended: false },
+];
+
+const INITIAL_ASSIGN_VEHICLES: AssignVehicle[] = [
+  { id: 'V-402', type: 'Box Truck', capacity: 'Tối đa 3.5 Tấn', fuel: '85% EV', fuelValue: 85, status: 'READY' },
+  { id: 'V-109', type: 'Van Truck', capacity: 'Tối đa 1.5 Tấn', fuel: '62% EV', fuelValue: 62, status: 'READY' },
+  { id: 'V-305', type: 'Semi Reefer', capacity: 'Tối đa 15.0 Tấn', fuel: '90% Diesel', fuelValue: 90, status: 'READY' },
+];
 
 interface AssignDispatcherTabProps {
   searchQuery: string;

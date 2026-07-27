@@ -12,6 +12,8 @@ interface RouteStop {
   orderId: string;
   cod: string;
   phone: string;
+  pickupConfirmed?: boolean;
+  pickupConfirmedAt?: string;
 }
 
 interface RoutesTabProps {
@@ -68,12 +70,19 @@ export const RoutesTab: React.FC<RoutesTabProps> = ({
                     <div>
                       <div className="flex items-center gap-2 mb-1 flex-wrap">
                         <h3 className="font-bold text-base text-gray-500 line-through font-headline-md">{stop.destination}</h3>
-                        <span className="bg-gray-200/50 text-gray-600 px-2.5 py-0.5 rounded-full text-[10px] font-bold font-label-md">Hoàn thành</span>
+                        <span className="bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-full text-[10px] font-bold font-label-md">
+                          {stop.pickupConfirmed ? 'Đã lấy hàng' : 'Hoàn thành'}
+                        </span>
                       </div>
                       <p className="text-xs text-gray-400 font-medium flex items-center gap-1 line-through font-body-md">
                         <span className="material-symbols-outlined text-[14px]">location_on</span>
                         {stop.address}
                       </p>
+                      {stop.pickupConfirmedAt && (
+                        <p className="mt-1 text-[11px] font-semibold text-emerald-700 font-body-md">
+                          Xác nhận lúc {new Date(stop.pickupConfirmedAt).toLocaleString('vi-VN')}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { 
@@ -51,6 +52,15 @@ interface BookingResponseDto {
   bookingType?: string;
 }
 
+interface PickupReadyOrder {
+  orderId: number;
+  orderCode: string;
+  customerName: string;
+  assignedVehiclePlate: string;
+  assignedDriverEmail: string;
+  pickupConfirmedAt: string;
+}
+
 const API_BASE_URL = 'http://localhost:5200/api';
 
 interface SlotBookingProps {
@@ -90,6 +100,8 @@ const SlotBooking: React.FC<SlotBookingProps> = ({ isTab = false, onBack }) => {
   
   const [licensePlate, setLicensePlate] = useState<string>('');
   const [driverEmail, setDriverEmail] = useState<string>('');
+  const [pickupReadyOrders, setPickupReadyOrders] = useState<PickupReadyOrder[]>([]);
+  const [selectedOrderId, setSelectedOrderId] = useState<number>(0);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // Success State
@@ -101,6 +113,13 @@ const SlotBooking: React.FC<SlotBookingProps> = ({ isTab = false, onBack }) => {
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  useEffect(() => {
+    if (!isTab) return;
+    axios.get<PickupReadyOrder[]>(`${API_BASE_URL}/dispatcher/orders?status=PICKED_UP`)
+      .then(response => setPickupReadyOrders(response.data.filter(order => order.pickupConfirmedAt)))
+      .catch(() => setErrorMessage('Không thể tải danh sách đơn đã xác nhận lấy hàng.'));
+  }, [isTab]);
 
   // Fetch warehouses on mount
   useEffect(() => {
@@ -157,6 +176,7 @@ const SlotBooking: React.FC<SlotBookingProps> = ({ isTab = false, onBack }) => {
     });
     setLicensePlate('');
     setDriverEmail('');
+    setSelectedOrderId(0);
     setValidationError(null);
     setShowBookingModal(true);
   };
@@ -165,6 +185,10 @@ const SlotBooking: React.FC<SlotBookingProps> = ({ isTab = false, onBack }) => {
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSlot || !selectedWarehouseId) return;
+    if (isTab && bookingType === 'INBOUND' && !selectedOrderId) {
+      setValidationError('Vui lòng chọn đơn hàng đã được tài xế xác nhận lấy hàng.');
+      return;
+    }
 
     // Validation
     if (!licensePlate.trim()) {
@@ -182,6 +206,7 @@ const SlotBooking: React.FC<SlotBookingProps> = ({ isTab = false, onBack }) => {
 
     try {
       const response = await axios.post<BookingResponseDto>(`${API_BASE_URL}/bookings/create`, {
+        orderId: selectedOrderId || null,
         warehouseId: selectedWarehouseId,
         bookingDate: selectedDate,
         startTime: selectedSlot.startTime,
@@ -250,27 +275,10 @@ const SlotBooking: React.FC<SlotBookingProps> = ({ isTab = false, onBack }) => {
         {/* Form Selection Card */}
         <div className={isTab ? "glass-panel rounded-3xl p-6 mb-8 grid grid-cols-1 md:grid-cols-3 gap-6 items-end text-slate-900 border border-slate-300 text-left" : "bg-white border border-slate-200/80 rounded-3xl p-6 shadow-sm mb-8 grid grid-cols-1 md:grid-cols-3 gap-6 items-end text-left"}>
           <div>
-            <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Chọn Kho Hàng</label>
-            <div className="relative">
-              <select 
-                value={selectedWarehouseId}
-                onChange={(e) => setSelectedWarehouseId(Number(e.target.value))}
-                disabled={loadingWarehouses}
-                className={isTab ? "w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none transition-all disabled:opacity-50 appearance-none" : "w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-gray-800 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none transition-all disabled:opacity-50 appearance-none"}
-              >
-                {loadingWarehouses ? (
-                  <option>Đang tải danh sách kho...</option>
-                ) : (
-                  warehouses.map((w) => (
-                    <option key={w.warehouseId} value={w.warehouseId}>
-                      {w.warehouseName}
-                    </option>
-                  ))
-                )}
-              </select>
-              <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500 font-bold">
-                ▼
-              </div>
+            <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Kho Hàng Vận Hành</label>
+            <div className="w-full bg-slate-100/90 border border-slate-300/80 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 flex items-center gap-2 cursor-default shadow-inner">
+              <WarehouseIcon size={18} className="text-blue-600 shrink-0" />
+              <span className="truncate">{selectedWarehouse?.warehouseName || 'Kho Trung Tâm SmartLog'}</span>
             </div>
           </div>
 
@@ -445,6 +453,36 @@ const SlotBooking: React.FC<SlotBookingProps> = ({ isTab = false, onBack }) => {
               </div>
 
               <form onSubmit={handleBookingSubmit} className="space-y-5 text-left">
+                {isTab && bookingType === 'INBOUND' && (
+                  <div>
+                    <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
+                      Đơn đã xác nhận lấy hàng
+                    </label>
+                    <select
+                      value={selectedOrderId}
+                      onChange={(e) => {
+                        const orderId = Number(e.target.value);
+                        setSelectedOrderId(orderId);
+                        const order = pickupReadyOrders.find(item => item.orderId === orderId);
+                        setLicensePlate(order?.assignedVehiclePlate || '');
+                        setDriverEmail(order?.assignedDriverEmail || '');
+                      }}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-gray-800"
+                    >
+                      <option value={0}>-- Chọn đơn đủ chữ ký và ảnh --</option>
+                      {pickupReadyOrders.map(order => (
+                        <option key={order.orderId} value={order.orderId}>
+                          {order.orderCode} — {order.customerName}
+                        </option>
+                      ))}
+                    </select>
+                    {pickupReadyOrders.length === 0 && (
+                      <p className="mt-2 text-xs font-semibold text-amber-600">
+                        Chưa có đơn nào được tài xế xác nhận lấy hàng.
+                      </p>
+                    )}
+                  </div>
+                )}
                 <div>
                   <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 text-left">Biển Số Xe</label>
                   <div className="relative">
@@ -454,6 +492,7 @@ const SlotBooking: React.FC<SlotBookingProps> = ({ isTab = false, onBack }) => {
                       placeholder="VD: 29A-12345"
                       value={licensePlate}
                       onChange={(e) => setLicensePlate(e.target.value.toUpperCase())}
+                      readOnly={isTab && bookingType === 'INBOUND'}
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-11 pr-4 py-3 text-sm font-bold text-gray-800 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none transition-all placeholder:text-gray-400 font-mono"
                     />
                   </div>
@@ -468,6 +507,7 @@ const SlotBooking: React.FC<SlotBookingProps> = ({ isTab = false, onBack }) => {
                       placeholder="VD: driver@email.com"
                       value={driverEmail}
                       onChange={(e) => setDriverEmail(e.target.value)}
+                      readOnly={isTab && bookingType === 'INBOUND'}
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-11 pr-4 py-3 text-sm font-bold text-gray-800 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none transition-all placeholder:text-gray-400"
                     />
                   </div>
@@ -511,9 +551,9 @@ const SlotBooking: React.FC<SlotBookingProps> = ({ isTab = false, onBack }) => {
         )}
 
         {/* Success Screen Modal */}
-        {successBooking && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in">
-            <div className="w-full max-w-xl bg-white border border-slate-200 rounded-[2rem] overflow-hidden shadow-2xl p-6 md:p-8 text-center relative text-slate-800">
+        {successBooking && createPortal(
+          <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/80 p-4 backdrop-blur-md animate-fade-in">
+            <div className="relative max-h-[calc(100vh-2rem)] w-full max-w-xl overflow-y-auto overscroll-contain rounded-[2rem] border border-slate-200 bg-white p-5 text-center text-slate-800 shadow-2xl md:p-7">
               <div className="mx-auto w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mb-4">
                 <CheckCircle2 size={36} className="text-green-600 animate-bounce" />
               </div>
@@ -600,7 +640,8 @@ const SlotBooking: React.FC<SlotBookingProps> = ({ isTab = false, onBack }) => {
                 </button>
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         )}
       </main>
 

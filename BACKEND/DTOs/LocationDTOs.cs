@@ -20,6 +20,15 @@ namespace BACKEND.DTOs
         public string? Type { get; set; }
     }
 
+    public class CreateOrderLineItemDto
+    {
+        public string ProductName { get; set; } = string.Empty;
+        public int Quantity { get; set; } = 1;
+        public decimal? WeightKg { get; set; }
+        public decimal? UnitPrice { get; set; }
+        public string? ProductDesc { get; set; }
+    }
+
     public class CreateServiceOrderRequest
     {
         [Required]
@@ -41,5 +50,6 @@ namespace BACKEND.DTOs
         public int TotalPallets { get; set; }
         public string? DeliverySpeed { get; set; }
         public decimal? QuotedPrice { get; set; }
+        public List<CreateOrderLineItemDto> Items { get; set; } = new();
     }
 }

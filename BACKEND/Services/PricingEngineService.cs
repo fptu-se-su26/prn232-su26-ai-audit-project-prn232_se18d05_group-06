@@ -17,10 +17,31 @@ namespace BACKEND.Services
             double distanceKm = CalculateHaversineDistance(request.PickupLat, request.PickupLng, request.DeliveryLat, request.DeliveryLng);
 
             // If same location or missing, minimum distance 1km
-            if (distanceKm < 1) distanceKm = 1;
+            if (distanceKm < 0.5) distanceKm = 1;
 
-            decimal totalStandard = TestStandardPrice;
-            decimal totalExpress = TestExpressPrice;
+            // 2. Realistic Freight Pricing Formula (Chuẩn thị trường Logistics VN):
+            // - Base fare (Phí mở cửa bao gồm 2km đầu & 10kg đầu): 20,000 VND
+            // - Phí km tiếp theo (sau 2km): 6,000 VND / km
+            // - Phí khối lượng vượt mức (sau 10kg): 200 VND / kg
+            // - Thể tích CBM quy đổi: 1 CBM ~ 200 kg
+            
+            double volumetricWeight = request.Cbm * 200;
+            double chargeWeight = Math.Max(request.WeightKg, volumetricWeight);
+
+            decimal baseFare = 20000m;
+            decimal extraDistanceKm = (decimal)Math.Max(0, distanceKm - 2);
+            decimal distanceFare = extraDistanceKm * 6000m;
+
+            decimal extraWeightKg = (decimal)Math.Max(0, chargeWeight - 10);
+            decimal weightFare = extraWeightKg * 200m;
+
+            decimal totalStandard = baseFare + distanceFare + weightFare;
+            
+            // Round to nearest 1,000 VND
+            totalStandard = Math.Round(totalStandard / 1000m) * 1000m;
+            if (totalStandard < 20000m) totalStandard = 20000m;
+
+            decimal totalExpress = Math.Round((totalStandard * 1.35m) / 1000m) * 1000m;
 
             return Task.FromResult(new QuoteResponseDto
             {

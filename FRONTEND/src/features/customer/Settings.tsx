@@ -7,8 +7,11 @@ import {
 } from 'lucide-react';
 import Header from './Header';
 import Footer from './Footer';
+import { useNavigate } from 'react-router-dom';
+import { clearAuthSession } from '../../lib/authSession';
 
 const Settings: React.FC = () => {
+  const navigate = useNavigate();
   const [settings, setSettings] = useState({
     emailNotifications: true,
     smsNotifications: false,
@@ -62,7 +65,13 @@ const Settings: React.FC = () => {
                 </button>
               ))}
               <div className="pt-8 mt-8 border-t border-slate-200">
-                <button className="w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-bold text-red-500 hover:bg-red-50 transition-all">
+                <button
+                  onClick={() => {
+                    clearAuthSession();
+                    navigate('/login', { replace: true });
+                  }}
+                  className="w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-bold text-red-500 hover:bg-red-50 transition-all"
+                >
                   <LogOut size={20} />
                   <span>Đăng xuất</span>
                 </button>

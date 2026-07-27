@@ -758,6 +758,9 @@ namespace BACKEND.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(20)");
 
+                    b.Property<string>("Email")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -787,8 +790,13 @@ namespace BACKEND.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(20)");
 
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int");
+
                     b.HasKey("DriverId")
                         .HasName("PK__Drivers__F1B1CD24F28E44A5");
+
+                    b.HasIndex("UserId");
 
                     b.HasIndex(new[] { "DriverCode" }, "UQ__Drivers__0BF84B47A0DDF429")
                         .IsUnique();
@@ -1252,6 +1260,12 @@ namespace BACKEND.Migrations
 
                     b.Property<int>("Quantity")
                         .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<int>("Skuid")
                         .HasColumnType("int")
@@ -1897,6 +1911,43 @@ namespace BACKEND.Migrations
                     b.ToTable("Payments");
                 });
 
+            modelBuilder.Entity("BACKEND.Models.PickupConfirmation", b =>
+                {
+                    b.Property<int>("PickupConfirmationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PickupConfirmationId"));
+
+                    b.Property<string>("CargoPhotoDataUrl")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ConfirmedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("(getdate())");
+
+                    b.Property<int>("DriverId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SignatureDataUrl")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("PickupConfirmationId");
+
+                    b.HasIndex("DriverId");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique();
+
+                    b.ToTable("PickupConfirmations");
+                });
+
             modelBuilder.Entity("BACKEND.Models.PriceConfig", b =>
                 {
                     b.Property<int>("PriceId")
@@ -2214,6 +2265,9 @@ namespace BACKEND.Migrations
 
                     b.Property<decimal?>("PickupLng")
                         .HasColumnType("decimal(10, 7)");
+
+                    b.Property<DateTime?>("PickupScheduledAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("Priority")
                         .ValueGeneratedOnAdd()
@@ -4177,6 +4231,15 @@ namespace BACKEND.Migrations
                     b.Navigation("Warehouse");
                 });
 
+            modelBuilder.Entity("BACKEND.Models.Driver", b =>
+                {
+                    b.HasOne("BACKEND.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("BACKEND.Models.ExceptionExpense", b =>
                 {
                     b.HasOne("BACKEND.Models.User", "ApprovedByNavigation")
@@ -4506,6 +4569,25 @@ namespace BACKEND.Migrations
                     b.Navigation("Invoice");
                 });
 
+            modelBuilder.Entity("BACKEND.Models.PickupConfirmation", b =>
+                {
+                    b.HasOne("BACKEND.Models.Driver", "Driver")
+                        .WithMany()
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BACKEND.Models.ServiceOrder", "Order")
+                        .WithOne("PickupConfirmation")
+                        .HasForeignKey("BACKEND.Models.PickupConfirmation", "OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Driver");
+
+                    b.Navigation("Order");
+                });
+
             modelBuilder.Entity("BACKEND.Models.ProductCategory", b =>
                 {
                     b.HasOne("BACKEND.Models.ProductCategory", "Parent")
@@ -4568,14 +4650,12 @@ namespace BACKEND.Migrations
             modelBuilder.Entity("BACKEND.Models.ServiceOrder", b =>
                 {
                     b.HasOne("BACKEND.Models.Driver", "AssignedDriver")
-                        .WithMany("ServiceOrders")
-                        .HasForeignKey("AssignedDriverId")
-                        .HasConstraintName("FK_ServiceOrder_Driver");
+                        .WithMany()
+                        .HasForeignKey("AssignedDriverId");
 
                     b.HasOne("BACKEND.Models.Vehicle", "AssignedVehicle")
-                        .WithMany("ServiceOrders")
-                        .HasForeignKey("AssignedVehicleId")
-                        .HasConstraintName("FK_ServiceOrder_Vehicle");
+                        .WithMany()
+                        .HasForeignKey("AssignedVehicleId");
 
                     b.HasOne("BACKEND.Models.User", "CreatedByNavigation")
                         .WithMany("ServiceOrders")
@@ -5096,6 +5176,8 @@ namespace BACKEND.Migrations
                     b.Navigation("OrderLines");
 
                     b.Navigation("OutboundOrders");
+
+                    b.Navigation("PickupConfirmation");
 
                     b.Navigation("ServiceCharges");
 

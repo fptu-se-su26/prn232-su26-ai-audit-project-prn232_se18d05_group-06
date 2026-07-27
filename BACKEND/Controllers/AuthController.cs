@@ -122,6 +122,15 @@ namespace BACKEND.Controllers
                 return Unauthorized(new { Message = "Account is disabled" });
             }
 
+            if (string.Equals(user.Role?.RoleCode, "DRIVER", StringComparison.OrdinalIgnoreCase))
+            {
+                await EnsureDriverProfileAsync(user);
+            }
+            else if (string.Equals(user.Role?.RoleCode, "CUSTOMER", StringComparison.OrdinalIgnoreCase))
+            {
+                await EnsureCustomerProfileAsync(user);
+            }
+
             var token = GenerateJwtToken(user);
 
             user.LastLoginAt = DateTime.Now;
@@ -236,6 +245,32 @@ namespace BACKEND.Controllers
             };
 
             _context.Customers.Add(customer);
+            await _context.SaveChangesAsync();
+        }
+
+        private async Task EnsureDriverProfileAsync(User user)
+        {
+            var exists = await _context.Drivers.AnyAsync(d => d.UserId == user.UserId);
+            if (exists)
+            {
+                return;
+            }
+
+            var driver = new Driver
+            {
+                DriverCode = $"DRV{user.UserId:D6}",
+                FullName = string.IsNullOrWhiteSpace(user.FullName) ? user.Username : user.FullName,
+                Phone = user.Phone ?? "0900000000",
+                Email = user.Email,
+                LicenseNo = $"B2-{user.UserId:D6}",
+                LicenseExpiry = DateOnly.FromDateTime(DateTime.UtcNow.AddYears(3)),
+                UserId = user.UserId,
+                IsActive = true,
+                IsBlacklisted = false,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _context.Drivers.Add(driver);
             await _context.SaveChangesAsync();
         }
 

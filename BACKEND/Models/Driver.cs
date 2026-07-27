@@ -23,6 +23,10 @@ public partial class Driver
 
     public bool? IsActive { get; set; }
 
+    public int? UserId { get; set; }
+
+    public string? Email { get; set; }
+
     public DateTime? CreatedAt { get; set; }
 
     public virtual ICollection<GateLog> GateLogs { get; set; } = new List<GateLog>();
@@ -31,5 +35,5 @@ public partial class Driver
 
     public virtual ICollection<Vehicle> Vehicles { get; set; } = new List<Vehicle>();
 
-    public virtual ICollection<ServiceOrder> ServiceOrders { get; set; } = new List<ServiceOrder>();
+    public virtual User? User { get; set; }
 }

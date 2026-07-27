@@ -16,6 +16,7 @@ import {
   LogIn,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { clearAuthSession } from '../../lib/authSession';
 
 interface HeaderProps {
   scrollY?: number;
@@ -51,8 +52,7 @@ const Header: React.FC<HeaderProps> = ({ scrollY = 0 }) => {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('user');
-    localStorage.removeItem('token');
+    clearAuthSession();
     setIsLoggedIn(false);
     setUserData(null);
     setUserDropdownOpen(false);
