@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { clearAuthSession } from '../lib/authSession';
 
 interface MenuItem {
   label: string;
@@ -41,6 +42,12 @@ const mobileItems = menuItems.filter((item) =>
 
 const AdminSidebar: React.FC = () => {
   const location = useLocation();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    clearAuthSession();
+    navigate('/login', { replace: true });
+  };
 
   useEffect(() => {
     document.body.classList.add('admin-light-theme');
@@ -135,14 +142,20 @@ const AdminSidebar: React.FC = () => {
               <p className="truncate text-sm font-bold text-white">Admin Control</p>
               <p className="truncate text-xs text-slate-400">Finance, AI, security</p>
             </div>
-            <Link to="/" className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 transition hover:bg-white/10 hover:text-white" aria-label="Sign out">
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 transition hover:bg-white/10 hover:text-white"
+              aria-label="Đăng xuất"
+              title="Đăng xuất"
+            >
               <span className="material-symbols-outlined text-[20px]">logout</span>
-            </Link>
+            </button>
           </div>
         </div>
       </aside>
 
-      <nav className="admin-mobile-nav fixed inset-x-3 bottom-3 z-50 grid grid-cols-5 gap-1 rounded-2xl border border-white/12 bg-slate-950/88 p-1.5 shadow-2xl shadow-slate-950/40 backdrop-blur-xl md:hidden" aria-label="Admin mobile navigation">
+      <nav className="admin-mobile-nav fixed inset-x-3 bottom-3 z-50 grid grid-cols-6 gap-1 rounded-2xl border border-white/12 bg-slate-950/88 p-1.5 shadow-2xl shadow-slate-950/40 backdrop-blur-xl md:hidden" aria-label="Admin mobile navigation">
         {mobileItems.map((item) => {
           const active = isActive(item.path);
           return (
@@ -159,6 +172,14 @@ const AdminSidebar: React.FC = () => {
             </Link>
           );
         })}
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="flex min-h-[54px] flex-col items-center justify-center rounded-xl text-[10px] font-bold text-rose-300 transition hover:bg-rose-400/10 active:scale-95"
+        >
+          <span className="material-symbols-outlined text-[20px]">logout</span>
+          <span className="mt-0.5">Đăng xuất</span>
+        </button>
       </nav>
     </>
   );

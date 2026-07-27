@@ -72,6 +72,8 @@ public partial class SmartLogAiContext : DbContext
 
     public virtual DbSet<Payment> Payments { get; set; }
 
+    public virtual DbSet<PickupConfirmation> PickupConfirmations { get; set; }
+
     public virtual DbSet<PriceConfig> PriceConfigs { get; set; }
 
     public virtual DbSet<ProductCategory> ProductCategories { get; set; }
@@ -182,6 +184,21 @@ public partial class SmartLogAiContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<PickupConfirmation>(entity =>
+        {
+            entity.HasKey(e => e.PickupConfirmationId);
+            entity.HasIndex(e => e.OrderId).IsUnique();
+            entity.Property(e => e.SignatureDataUrl).HasColumnType("nvarchar(max)");
+            entity.Property(e => e.CargoPhotoDataUrl).HasColumnType("nvarchar(max)");
+            entity.Property(e => e.ConfirmedAt).HasDefaultValueSql("(getdate())");
+            entity.HasOne(e => e.Order).WithOne(o => o.PickupConfirmation)
+                .HasForeignKey<PickupConfirmation>(e => e.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Driver).WithMany()
+                .HasForeignKey(e => e.DriverId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.UseCollation("Vietnamese_CI_AS");
 
         modelBuilder.Entity<AdjustmentNote>(entity =>

@@ -94,7 +94,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "NoteCode" }, "UQ__Adjustme__BAD95CB5D6BBB0B5")
                         .IsUnique();
 
-                    b.ToTable("AdjustmentNotes", (string)null);
+                    b.ToTable("AdjustmentNotes");
                 });
 
             modelBuilder.Entity("BACKEND.Models.AiModelTrainingLog", b =>
@@ -152,7 +152,7 @@ namespace BACKEND.Migrations
 
                     b.HasIndex("TriggeredBy");
 
-                    b.ToTable("AiModelTrainingLogs", (string)null);
+                    b.ToTable("AiModelTrainingLogs");
                 });
 
             modelBuilder.Entity("BACKEND.Models.Aiparameter", b =>
@@ -359,7 +359,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "BankTxnRef" }, "UQ__BankReco__9AF5342B4F71853F")
                         .IsUnique();
 
-                    b.ToTable("BankReconciliations", (string)null);
+                    b.ToTable("BankReconciliations");
                 });
 
             modelBuilder.Entity("BACKEND.Models.CargoPhoto", b =>
@@ -407,7 +407,7 @@ namespace BACKEND.Migrations
 
                     b.HasIndex("TakenBy");
 
-                    b.ToTable("CargoPhotos", (string)null);
+                    b.ToTable("CargoPhotos");
                 });
 
             modelBuilder.Entity("BACKEND.Models.CompanyProfile", b =>
@@ -548,7 +548,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "ComplaintCode" }, "UQ__Complain__8144A1BA72042D61")
                         .IsUnique();
 
-                    b.ToTable("Complaints", (string)null);
+                    b.ToTable("Complaints");
                 });
 
             modelBuilder.Entity("BACKEND.Models.Customer", b =>
@@ -643,7 +643,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "CustomerCode" }, "UQ__Customer__066785219AD29F38")
                         .IsUnique();
 
-                    b.ToTable("Customers", (string)null);
+                    b.ToTable("Customers");
                 });
 
             modelBuilder.Entity("BACKEND.Models.DebtTermConfig", b =>
@@ -682,7 +682,7 @@ namespace BACKEND.Migrations
                     b.HasKey("TermId")
                         .HasName("PK__DebtTerm__410A2E45333850B3");
 
-                    b.ToTable("DebtTermConfigs", (string)null);
+                    b.ToTable("DebtTermConfigs");
                 });
 
             modelBuilder.Entity("BACKEND.Models.Dock", b =>
@@ -731,7 +731,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "DockCode" }, "UQ__Docks__7438A825EF84AB85")
                         .IsUnique();
 
-                    b.ToTable("Docks", (string)null);
+                    b.ToTable("Docks");
                 });
 
             modelBuilder.Entity("BACKEND.Models.Driver", b =>
@@ -757,6 +757,9 @@ namespace BACKEND.Migrations
                         .HasMaxLength(20)
                         .IsUnicode(false)
                         .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("FullName")
                         .IsRequired()
@@ -787,8 +790,13 @@ namespace BACKEND.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(20)");
 
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int");
+
                     b.HasKey("DriverId")
                         .HasName("PK__Drivers__F1B1CD24F28E44A5");
+
+                    b.HasIndex("UserId");
 
                     b.HasIndex(new[] { "DriverCode" }, "UQ__Drivers__0BF84B47A0DDF429")
                         .IsUnique();
@@ -796,7 +804,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "LicenseNo" }, "UQ__Drivers__72D7E870E2D423EC")
                         .IsUnique();
 
-                    b.ToTable("Drivers", (string)null);
+                    b.ToTable("Drivers");
                 });
 
             modelBuilder.Entity("BACKEND.Models.ExceptionExpense", b =>
@@ -856,7 +864,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "ExpenseCode" }, "UQ__Exceptio__5064CAE1F5BEFCDE")
                         .IsUnique();
 
-                    b.ToTable("ExceptionExpenses", (string)null);
+                    b.ToTable("ExceptionExpenses");
                 });
 
             modelBuilder.Entity("BACKEND.Models.Faqitem", b =>
@@ -973,7 +981,7 @@ namespace BACKEND.Migrations
 
                     b.HasIndex("ForecastMonth");
 
-                    b.ToTable("FinancialForecasts", (string)null);
+                    b.ToTable("FinancialForecasts");
                 });
 
             modelBuilder.Entity("BACKEND.Models.GateLog", b =>
@@ -1039,7 +1047,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "VehicleId", "EventAt" }, "IX_GateLog_Vehicle")
                         .IsDescending(false, true);
 
-                    b.ToTable("GateLogs", (string)null);
+                    b.ToTable("GateLogs");
                 });
 
             modelBuilder.Entity("BACKEND.Models.InboundOrder", b =>
@@ -1111,7 +1119,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "InboundCode" }, "UQ__InboundO__D6CE9D26E8FF636A")
                         .IsUnique();
 
-                    b.ToTable("InboundOrders", (string)null);
+                    b.ToTable("InboundOrders");
                 });
 
             modelBuilder.Entity("BACKEND.Models.InboundOrderLine", b =>
@@ -1177,7 +1185,7 @@ namespace BACKEND.Migrations
 
                     b.HasIndex("Skuid");
 
-                    b.ToTable("InboundOrderLines", (string)null);
+                    b.ToTable("InboundOrderLines");
                 });
 
             modelBuilder.Entity("BACKEND.Models.InspectionRecord", b =>
@@ -1189,23 +1197,20 @@ namespace BACKEND.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("DocumentUrl")
-                        .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
-                    b.Property<DateTime>("ExpiryDate")
+                    b.Property<DateTime?>("ExpiryDate")
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime>("InspectionDate")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("InspectorName")
-                        .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("Notes")
-                        .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
@@ -1221,7 +1226,7 @@ namespace BACKEND.Migrations
 
                     b.HasIndex("VehicleId");
 
-                    b.ToTable("InspectionRecords", (string)null);
+                    b.ToTable("InspectionRecords");
                 });
 
             modelBuilder.Entity("BACKEND.Models.Inventory", b =>
@@ -1255,6 +1260,12 @@ namespace BACKEND.Migrations
 
                     b.Property<int>("Quantity")
                         .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<int>("Skuid")
                         .HasColumnType("int")
@@ -1381,7 +1392,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "InvoiceNo" }, "UQ__Invoices__D796B227DD50CAAA")
                         .IsUnique();
 
-                    b.ToTable("Invoices", (string)null);
+                    b.ToTable("Invoices");
                 });
 
             modelBuilder.Entity("BACKEND.Models.MaintenanceSchedule", b =>
@@ -1399,7 +1410,6 @@ namespace BACKEND.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Notes")
-                        .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
@@ -1423,7 +1433,7 @@ namespace BACKEND.Migrations
 
                     b.HasIndex("VehicleId");
 
-                    b.ToTable("MaintenanceSchedules", (string)null);
+                    b.ToTable("MaintenanceSchedules");
                 });
 
             modelBuilder.Entity("BACKEND.Models.MasterCategory", b =>
@@ -1514,7 +1524,7 @@ namespace BACKEND.Migrations
                     b.HasKey("ConfigId")
                         .HasName("PK__Notifica__C3BC333C1ACBF3C8");
 
-                    b.ToTable("NotificationConfigs", (string)null);
+                    b.ToTable("NotificationConfigs");
                 });
 
             modelBuilder.Entity("BACKEND.Models.OperatingExpense", b =>
@@ -1570,7 +1580,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "ExpenseCode" }, "UQ_OperatingExpenses_ExpenseCode")
                         .IsUnique();
 
-                    b.ToTable("OperatingExpenses", (string)null);
+                    b.ToTable("OperatingExpenses");
                 });
 
             modelBuilder.Entity("BACKEND.Models.OrderLine", b =>
@@ -1617,7 +1627,7 @@ namespace BACKEND.Migrations
 
                     b.HasIndex("Skuid");
 
-                    b.ToTable("OrderLines", (string)null);
+                    b.ToTable("OrderLines");
                 });
 
             modelBuilder.Entity("BACKEND.Models.OutboundLine", b =>
@@ -1651,6 +1661,12 @@ namespace BACKEND.Migrations
                     b.Property<int>("RequiredQty")
                         .HasColumnType("int");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.Property<int>("Skuid")
                         .HasColumnType("int")
                         .HasColumnName("SKUID");
@@ -1664,7 +1680,7 @@ namespace BACKEND.Migrations
 
                     b.HasIndex("Skuid");
 
-                    b.ToTable("OutboundLines", (string)null);
+                    b.ToTable("OutboundLines");
                 });
 
             modelBuilder.Entity("BACKEND.Models.OutboundOrder", b =>
@@ -1725,7 +1741,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "OutboundCode" }, "UQ__Outbound__1E23CBD375391702")
                         .IsUnique();
 
-                    b.ToTable("OutboundOrders", (string)null);
+                    b.ToTable("OutboundOrders");
                 });
 
             modelBuilder.Entity("BACKEND.Models.OverstayAlert", b =>
@@ -1816,7 +1832,7 @@ namespace BACKEND.Migrations
 
                     b.HasIndex("AlertStatus", "AlertLevel");
 
-                    b.ToTable("OverstayAlerts", (string)null);
+                    b.ToTable("OverstayAlerts");
                 });
 
             modelBuilder.Entity("BACKEND.Models.Payment", b =>
@@ -1892,7 +1908,44 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "PaymentCode" }, "UQ__Payments__106D3BA80953A9EB")
                         .IsUnique();
 
-                    b.ToTable("Payments", (string)null);
+                    b.ToTable("Payments");
+                });
+
+            modelBuilder.Entity("BACKEND.Models.PickupConfirmation", b =>
+                {
+                    b.Property<int>("PickupConfirmationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PickupConfirmationId"));
+
+                    b.Property<string>("CargoPhotoDataUrl")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ConfirmedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("(getdate())");
+
+                    b.Property<int>("DriverId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SignatureDataUrl")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("PickupConfirmationId");
+
+                    b.HasIndex("DriverId");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique();
+
+                    b.ToTable("PickupConfirmations");
                 });
 
             modelBuilder.Entity("BACKEND.Models.PriceConfig", b =>
@@ -1989,7 +2042,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "CategoryCode" }, "UQ__ProductC__371BA955BEBC17C3")
                         .IsUnique();
 
-                    b.ToTable("ProductCategories", (string)null);
+                    b.ToTable("ProductCategories");
                 });
 
             modelBuilder.Entity("BACKEND.Models.Role", b =>
@@ -2027,7 +2080,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "RoleCode" }, "UQ__Roles__D62CB59C6C88479A")
                         .IsUnique();
 
-                    b.ToTable("Roles", (string)null);
+                    b.ToTable("Roles");
                 });
 
             modelBuilder.Entity("BACKEND.Models.ServiceCharge", b =>
@@ -2101,7 +2154,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "ChargeCode" }, "UQ__ServiceC__3FFCA5B4F68D5770")
                         .IsUnique();
 
-                    b.ToTable("ServiceCharges", (string)null);
+                    b.ToTable("ServiceCharges");
                 });
 
             modelBuilder.Entity("BACKEND.Models.ServiceFeedback", b =>
@@ -2151,6 +2204,12 @@ namespace BACKEND.Migrations
                         .HasColumnName("OrderID");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("OrderId"));
+
+                    b.Property<int?>("AssignedDriverId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("AssignedVehicleId")
+                        .HasColumnType("int");
 
                     b.Property<DateTime?>("ConfirmedAt")
                         .HasColumnType("datetime2");
@@ -2207,6 +2266,9 @@ namespace BACKEND.Migrations
                     b.Property<decimal?>("PickupLng")
                         .HasColumnType("decimal(10, 7)");
 
+                    b.Property<DateTime?>("PickupScheduledAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Priority")
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(20)
@@ -2259,6 +2321,10 @@ namespace BACKEND.Migrations
                     b.HasKey("OrderId")
                         .HasName("PK__ServiceO__C3905BAF116DD46C");
 
+                    b.HasIndex("AssignedDriverId");
+
+                    b.HasIndex("AssignedVehicleId");
+
                     b.HasIndex("CreatedBy");
 
                     b.HasIndex("Slaid");
@@ -2273,7 +2339,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "OrderCode" }, "UQ__ServiceO__999B52292FD2C80F")
                         .IsUnique();
 
-                    b.ToTable("ServiceOrders", (string)null);
+                    b.ToTable("ServiceOrders");
                 });
 
             modelBuilder.Entity("BACKEND.Models.Sku", b =>
@@ -2554,7 +2620,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "BookingCode" }, "UQ__SlotBook__C6E56BD5968CEB62")
                         .IsUnique();
 
-                    b.ToTable("SlotBookings", (string)null);
+                    b.ToTable("SlotBookings");
                 });
 
             modelBuilder.Entity("BACKEND.Models.StockAlert", b =>
@@ -2603,7 +2669,7 @@ namespace BACKEND.Migrations
 
                     b.HasIndex("Skuid");
 
-                    b.ToTable("StockAlerts", (string)null);
+                    b.ToTable("StockAlerts");
                 });
 
             modelBuilder.Entity("BACKEND.Models.StockLedger", b =>
@@ -2734,7 +2800,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "TransferCode" }, "UQ__StockTra__CE99A4C54ECE3D2E")
                         .IsUnique();
 
-                    b.ToTable("StockTransfers", (string)null);
+                    b.ToTable("StockTransfers");
                 });
 
             modelBuilder.Entity("BACKEND.Models.StockWriteOff", b =>
@@ -2802,7 +2868,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "WriteOffCode" }, "UQ__StockWri__5D8543DDB43D1941")
                         .IsUnique();
 
-                    b.ToTable("StockWriteOffs", (string)null);
+                    b.ToTable("StockWriteOffs");
                 });
 
             modelBuilder.Entity("BACKEND.Models.StocktakeLine", b =>
@@ -2860,7 +2926,7 @@ namespace BACKEND.Migrations
 
                     b.HasIndex("StocktakeId");
 
-                    b.ToTable("StocktakeLines", (string)null);
+                    b.ToTable("StocktakeLines");
                 });
 
             modelBuilder.Entity("BACKEND.Models.StocktakeOrder", b =>
@@ -2913,7 +2979,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "StocktakeCode" }, "UQ__Stocktak__66FC5709B341915C")
                         .IsUnique();
 
-                    b.ToTable("StocktakeOrders", (string)null);
+                    b.ToTable("StocktakeOrders");
                 });
 
             modelBuilder.Entity("BACKEND.Models.TierConfig", b =>
@@ -2952,7 +3018,7 @@ namespace BACKEND.Migrations
 
                     b.HasKey("TierId");
 
-                    b.ToTable("TierConfigs", (string)null);
+                    b.ToTable("TierConfigs");
 
                     b.HasData(
                         new
@@ -3052,7 +3118,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "Email" }, "UQ__Users__A9D105346AB00C68")
                         .IsUnique();
 
-                    b.ToTable("Users", (string)null);
+                    b.ToTable("Users");
                 });
 
             modelBuilder.Entity("BACKEND.Models.Vehicle", b =>
@@ -3157,7 +3223,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "TruckPlate" }, "UQ__Vehicles__7E7475852470FDF2")
                         .IsUnique();
 
-                    b.ToTable("Vehicles", (string)null);
+                    b.ToTable("Vehicles");
                 });
 
             modelBuilder.Entity("BACKEND.Models.VehicleDockSession", b =>
@@ -3230,7 +3296,7 @@ namespace BACKEND.Migrations
 
                     b.HasIndex("DockId", "DockStartTime");
 
-                    b.ToTable("VehicleDockSessions", (string)null);
+                    b.ToTable("VehicleDockSessions");
                 });
 
             modelBuilder.Entity("BACKEND.Models.VehicleEvent", b =>
@@ -3314,7 +3380,7 @@ namespace BACKEND.Migrations
 
                     b.HasIndex("VehicleId");
 
-                    b.ToTable("VehicleMaintenanceLogs", (string)null);
+                    b.ToTable("VehicleMaintenanceLogs");
                 });
 
             modelBuilder.Entity("BACKEND.Models.Voucher", b =>
@@ -3383,7 +3449,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "VoucherCode" }, "UQ__Vouchers__7F0ABCA973C3C967")
                         .IsUnique();
 
-                    b.ToTable("Vouchers", (string)null);
+                    b.ToTable("Vouchers");
                 });
 
             modelBuilder.Entity("BACKEND.Models.VwCustomerDebt", b =>
@@ -3670,7 +3736,7 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "WarehouseCode" }, "UQ__Warehous__1686A0569F2F8A8B")
                         .IsUnique();
 
-                    b.ToTable("Warehouses", (string)null);
+                    b.ToTable("Warehouses");
                 });
 
             modelBuilder.Entity("BACKEND.Models.WarehouseBin", b =>
@@ -3722,7 +3788,161 @@ namespace BACKEND.Migrations
                     b.HasIndex(new[] { "BinCode" }, "UQ__Warehous__6343424506A26A7C")
                         .IsUnique();
 
-                    b.ToTable("WarehouseBins", (string)null);
+                    b.ToTable("WarehouseBins");
+                });
+
+            modelBuilder.Entity("BACKEND.Models.WarehouseLayoutMap", b =>
+                {
+                    b.Property<int>("MapId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("MapID");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("MapId"));
+
+                    b.Property<string>("BackgroundImageUrl")
+                        .HasMaxLength(500)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("BackgroundImageURL");
+
+                    b.Property<int>("CanvasHeight")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CanvasWidth")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("(getdate())");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int")
+                        .HasColumnName("CreatedBy");
+
+                    b.Property<bool?>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("MapName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<decimal?>("ScaleMeterPerPixel")
+                        .HasColumnType("decimal(10, 4)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("(getdate())");
+
+                    b.Property<int>("WarehouseId")
+                        .HasColumnType("int")
+                        .HasColumnName("WarehouseID");
+
+                    b.HasKey("MapId")
+                        .HasName("PK__WarehouseLayoutMaps");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("WarehouseId");
+
+                    b.ToTable("WarehouseLayoutMaps", (string)null);
+                });
+
+            modelBuilder.Entity("BACKEND.Models.WarehouseLayoutObject", b =>
+                {
+                    b.Property<int>("ObjectId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("ObjectID");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ObjectId"));
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("(getdate())");
+
+                    b.Property<string>("FillColor")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<decimal>("Height")
+                        .HasColumnType("decimal(10, 2)");
+
+                    b.Property<bool?>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool?>("IsLocked")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Label")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("MapId")
+                        .HasColumnType("int")
+                        .HasColumnName("MapID");
+
+                    b.Property<string>("ObjectType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<int?>("RefId")
+                        .HasColumnType("int")
+                        .HasColumnName("RefID");
+
+                    b.Property<string>("RefType")
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<decimal?>("RotationDeg")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(8, 2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<string>("StrokeColor")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("(getdate())");
+
+                    b.Property<decimal>("Width")
+                        .HasColumnType("decimal(10, 2)");
+
+                    b.Property<decimal>("X")
+                        .HasColumnType("decimal(10, 2)");
+
+                    b.Property<decimal>("Y")
+                        .HasColumnType("decimal(10, 2)");
+
+                    b.Property<int?>("ZIndex")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.HasKey("ObjectId")
+                        .HasName("PK__WarehouseLayoutObjects");
+
+                    b.HasIndex("MapId");
+
+                    b.ToTable("WarehouseLayoutObjects", (string)null);
                 });
 
             modelBuilder.Entity("BACKEND.Models.WarehouseShelf", b =>
@@ -3762,7 +3982,7 @@ namespace BACKEND.Migrations
 
                     b.HasIndex("ZoneId");
 
-                    b.ToTable("WarehouseShelves", (string)null);
+                    b.ToTable("WarehouseShelves");
                 });
 
             modelBuilder.Entity("BACKEND.Models.WarehouseZone", b =>
@@ -3807,7 +4027,55 @@ namespace BACKEND.Migrations
 
                     b.HasIndex("WarehouseId");
 
-                    b.ToTable("WarehouseZones", (string)null);
+                    b.ToTable("WarehouseZones");
+                });
+
+            modelBuilder.Entity("BACKEND.Models.Waybill", b =>
+                {
+                    b.Property<int>("WaybillId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("WaybillID");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("WaybillId"));
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("OrderId")
+                        .HasColumnType("int")
+                        .HasColumnName("OrderID");
+
+                    b.Property<int?>("OutboundId")
+                        .HasColumnType("int")
+                        .HasColumnName("OutboundId");
+
+                    b.Property<string>("QrCodeBase64")
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("WaybillCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.HasKey("WaybillId")
+                        .HasName("PK__Waybills__578D591AD8E7B89A");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("OutboundId")
+                        .IsUnique()
+                        .HasFilter("[OutboundId] IS NOT NULL");
+
+                    b.ToTable("Waybills", (string)null);
                 });
 
             modelBuilder.Entity("BACKEND.Models.AdjustmentNote", b =>
@@ -3958,6 +4226,15 @@ namespace BACKEND.Migrations
                         .HasConstraintName("FK__Docks__Warehouse__07C12930");
 
                     b.Navigation("Warehouse");
+                });
+
+            modelBuilder.Entity("BACKEND.Models.Driver", b =>
+                {
+                    b.HasOne("BACKEND.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("BACKEND.Models.ExceptionExpense", b =>
@@ -4289,6 +4566,25 @@ namespace BACKEND.Migrations
                     b.Navigation("Invoice");
                 });
 
+            modelBuilder.Entity("BACKEND.Models.PickupConfirmation", b =>
+                {
+                    b.HasOne("BACKEND.Models.Driver", "Driver")
+                        .WithMany()
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BACKEND.Models.ServiceOrder", "Order")
+                        .WithOne("PickupConfirmation")
+                        .HasForeignKey("BACKEND.Models.PickupConfirmation", "OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Driver");
+
+                    b.Navigation("Order");
+                });
+
             modelBuilder.Entity("BACKEND.Models.ProductCategory", b =>
                 {
                     b.HasOne("BACKEND.Models.ProductCategory", "Parent")
@@ -4350,6 +4646,14 @@ namespace BACKEND.Migrations
 
             modelBuilder.Entity("BACKEND.Models.ServiceOrder", b =>
                 {
+                    b.HasOne("BACKEND.Models.Driver", "AssignedDriver")
+                        .WithMany()
+                        .HasForeignKey("AssignedDriverId");
+
+                    b.HasOne("BACKEND.Models.Vehicle", "AssignedVehicle")
+                        .WithMany()
+                        .HasForeignKey("AssignedVehicleId");
+
                     b.HasOne("BACKEND.Models.User", "CreatedByNavigation")
                         .WithMany("ServiceOrders")
                         .HasForeignKey("CreatedBy")
@@ -4376,6 +4680,10 @@ namespace BACKEND.Migrations
                         .HasForeignKey("WarehouseId")
                         .IsRequired()
                         .HasConstraintName("FK__ServiceOr__Wareh__634EBE90");
+
+                    b.Navigation("AssignedDriver");
+
+                    b.Navigation("AssignedVehicle");
 
                     b.Navigation("CreatedByNavigation");
 
@@ -4699,6 +5007,35 @@ namespace BACKEND.Migrations
                     b.Navigation("Shelf");
                 });
 
+            modelBuilder.Entity("BACKEND.Models.WarehouseLayoutMap", b =>
+                {
+                    b.HasOne("BACKEND.Models.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .HasConstraintName("FK__WarehouseLayoutMaps__Users");
+
+                    b.HasOne("BACKEND.Models.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .IsRequired()
+                        .HasConstraintName("FK__WarehouseLayoutMaps__Warehouses");
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("Warehouse");
+                });
+
+            modelBuilder.Entity("BACKEND.Models.WarehouseLayoutObject", b =>
+                {
+                    b.HasOne("BACKEND.Models.WarehouseLayoutMap", "Map")
+                        .WithMany("WarehouseLayoutObjects")
+                        .HasForeignKey("MapId")
+                        .IsRequired()
+                        .HasConstraintName("FK__WarehouseLayoutObjects__Maps");
+
+                    b.Navigation("Map");
+                });
+
             modelBuilder.Entity("BACKEND.Models.WarehouseShelf", b =>
                 {
                     b.HasOne("BACKEND.Models.WarehouseZone", "Zone")
@@ -4719,6 +5056,23 @@ namespace BACKEND.Migrations
                         .HasConstraintName("FK__Warehouse__Wareh__787EE5A0");
 
                     b.Navigation("Warehouse");
+                });
+
+            modelBuilder.Entity("BACKEND.Models.Waybill", b =>
+                {
+                    b.HasOne("BACKEND.Models.ServiceOrder", "Order")
+                        .WithMany("Waybills")
+                        .HasForeignKey("OrderId")
+                        .HasConstraintName("FK__Waybills__OrderI__61316BF4");
+
+                    b.HasOne("BACKEND.Models.OutboundOrder", "Outbound")
+                        .WithOne("Waybill")
+                        .HasForeignKey("BACKEND.Models.Waybill", "OutboundId")
+                        .HasConstraintName("FK_Waybills_OutboundOrders");
+
+                    b.Navigation("Order");
+
+                    b.Navigation("Outbound");
                 });
 
             modelBuilder.Entity("BACKEND.Models.Customer", b =>
@@ -4782,6 +5136,8 @@ namespace BACKEND.Migrations
             modelBuilder.Entity("BACKEND.Models.OutboundOrder", b =>
                 {
                     b.Navigation("OutboundLines");
+
+                    b.Navigation("Waybill");
                 });
 
             modelBuilder.Entity("BACKEND.Models.Payment", b =>
@@ -4816,11 +5172,15 @@ namespace BACKEND.Migrations
 
                     b.Navigation("OutboundOrders");
 
+                    b.Navigation("PickupConfirmation");
+
                     b.Navigation("ServiceCharges");
 
                     b.Navigation("ServiceFeedbacks");
 
                     b.Navigation("SlotBookings");
+
+                    b.Navigation("Waybills");
                 });
 
             modelBuilder.Entity("BACKEND.Models.Sku", b =>
@@ -4969,6 +5329,11 @@ namespace BACKEND.Migrations
                     b.Navigation("StockWriteOffs");
 
                     b.Navigation("StocktakeLines");
+                });
+
+            modelBuilder.Entity("BACKEND.Models.WarehouseLayoutMap", b =>
+                {
+                    b.Navigation("WarehouseLayoutObjects");
                 });
 
             modelBuilder.Entity("BACKEND.Models.WarehouseShelf", b =>

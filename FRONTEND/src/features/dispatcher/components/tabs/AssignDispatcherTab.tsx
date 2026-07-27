@@ -25,9 +25,9 @@ interface AssignVehicle {
 }
 
 const INITIAL_ASSIGN_DRIVERS: AssignDriver[] = [
-  { name: 'Marcus T.', avatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDD4ht36shvD8aqIjMlFeDSYFcF8zN7_VZncE9yC6MDXukjP7a8mzhlvq7CvY21D2AWJBFa4RYc9bpVwGscpQqZNWgtyt6g-0dYk48pVkU1HjAICclx5_k9iCo7_HauXlqEcDYxpGjPluTBP9hOz5JjEdJRhcrEEMioLqh6JJ9uA-zy0n0nAssEEg6cP5HJ_UEn5P_LqJpWGHahd9cS0gKgB7_hu6npSXdjhXs26xcizk_Bm3CJMBtjtAqCpZbaL4So29DIuNnu4afK', rating: 4.9, distance: 'Cách 0.8 mi (Đang rảnh)', recommended: true },
-  { name: 'Sarah J.', avatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBZDABhu9aOCsvy2MgYdHWtzvw53FyiD7lsQhGHBG34AWeEFy7X7EtqP0d-FK5C8PJpPfgrhy8LBxsDQJ3Xl_MmJQcsXnA8UG38VdM2UnyyfgwrDliJeFnG6Yy3__PQzQJQhauTg4obfbADIAUDcgXgc5Mswhqa8l__PGQmILyW7skKuZhUSsG3F8g8XOHhD4zw2ve-2Kk-ZxNNuPy8wcz5H4c6kRr99gqamCfUpcTBTOp2JHSc1Uj8JLtXkuabnnf-mLLO_SZzMbdG', rating: 4.7, distance: 'Cách 3.2 mi', recommended: false },
-  { name: 'David K.', avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80', rating: 4.8, distance: 'Cách 1.5 mi', recommended: false },
+  { name: 'Marcus T.', avatar: 'https://ui-avatars.com/api/?name=Marcus+T&background=0f3554&color=fff', rating: 4.9, distance: 'Cách 0.8 mi (Đang rảnh)', recommended: true },
+  { name: 'Sarah J.', avatar: 'https://ui-avatars.com/api/?name=Sarah+J&background=0f3554&color=fff', rating: 4.7, distance: 'Cách 3.2 mi', recommended: false },
+  { name: 'David K.', avatar: 'https://ui-avatars.com/api/?name=David+K&background=0f3554&color=fff', rating: 4.8, distance: 'Cách 1.5 mi', recommended: false },
 ];
 
 const INITIAL_ASSIGN_VEHICLES: AssignVehicle[] = [

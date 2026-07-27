@@ -5,6 +5,7 @@ namespace BACKEND.DTOs
 {
     public class CreateBookingRequestDto
     {
+        public int? OrderId { get; set; }
         [Required]
         public int WarehouseId { get; set; }
 

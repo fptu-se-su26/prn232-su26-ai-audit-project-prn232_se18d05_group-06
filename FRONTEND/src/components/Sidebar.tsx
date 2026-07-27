@@ -1,5 +1,6 @@
-import { NavLink } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
 import { ROUTE_PATHS } from '../routes'
+import { clearAuthSession } from '../lib/authSession'
 
 const navItems = [
   { label: 'Dashboard', icon: 'dashboard', to: ROUTE_PATHS.WAREHOUSE_DASHBOARD },
@@ -15,7 +16,15 @@ const navItems = [
   { label: 'Notifications', icon: 'notifications', to: ROUTE_PATHS.WAREHOUSE_NOTIFICATIONS },
 ]
 
-const Sidebar = () => (
+const Sidebar = () => {
+  const navigate = useNavigate()
+
+  const handleLogout = () => {
+    clearAuthSession()
+    navigate('/login', { replace: true })
+  }
+
+  return (
   <aside className="fixed left-0 top-0 h-full w-[280px] bg-gradient-to-b from-[#191c1e] to-[#101214] text-white shadow-xl flex flex-col py-6 px-4 gap-4 z-50">
     <div className="mb-8 px-2">
       <h1 className="text-2xl font-black tracking-tight">SmartLog AI</h1>
@@ -57,7 +66,7 @@ const Sidebar = () => (
       </div>
     </nav>
 
-    <div className="mt-auto px-2 flex items-center gap-3">
+    <div className="mt-auto flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-2">
       <div className="w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center overflow-hidden">
         <img
           className="w-full h-full object-cover"
@@ -65,12 +74,22 @@ const Sidebar = () => (
           src="https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=256&q=80"
         />
       </div>
-      <div>
+      <div className="min-w-0 flex-1">
         <p className="text-sm font-bold">Marcus Chen</p>
         <p className="text-[10px] uppercase tracking-widest text-slate-400">Floor Manager</p>
       </div>
+      <button
+        type="button"
+        onClick={handleLogout}
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-slate-300 transition hover:bg-red-500/15 hover:text-red-300"
+        title="Đăng xuất"
+        aria-label="Đăng xuất"
+      >
+        <span className="material-symbols-outlined text-[21px]">logout</span>
+      </button>
     </div>
   </aside>
-)
+  )
+}
 
 export default Sidebar

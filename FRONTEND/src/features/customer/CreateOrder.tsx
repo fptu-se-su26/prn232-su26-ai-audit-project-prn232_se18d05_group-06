@@ -5,6 +5,14 @@ import { AddressAutocomplete } from '@/components/customer/AddressAutocomplete';
 import toast, { Toaster } from 'react-hot-toast';
 import RouteMiniMap from './components/RouteMiniMap';
 
+interface OrderItemRow {
+  id: string;
+  name: string;
+  quantity: number;
+  weightKg: number;
+  valueVnd: number | '';
+}
+
 const CreateOrder: React.FC = () => {
   const navigate = useNavigate();
   const [price, setPrice] = useState(0);
@@ -38,12 +46,34 @@ const CreateOrder: React.FC = () => {
   const [receiverName, setReceiverName] = useState('');
   const [receiverPhone, setReceiverPhone] = useState('');
 
-  const [itemName, setItemName] = useState('');
-  const [itemValue, setItemValue] = useState<number | ''>('');
+  // Multi-item Order Lines state
+  const [orderItems, setOrderItems] = useState<OrderItemRow[]>([
+    { id: 'item-1', name: '', quantity: 1, weightKg: 1.5, valueVnd: '' }
+  ]);
   const [notes, setNotes] = useState('');
 
-  const [weightKg, setWeightKg] = useState<number>(1.5);
-  const [cbm, setCbm] = useState<number>(0.5);
+  // Calculated total weight across all items
+  const totalWeightKg = Math.max(0.5, parseFloat(
+    orderItems.reduce((sum, item) => sum + ((item.weightKg || 0) * (item.quantity || 1)), 0).toFixed(1)
+  ));
+
+  const handleAddItem = () => {
+    setOrderItems((prev) => [
+      ...prev,
+      { id: `item-${Date.now()}`, name: '', quantity: 1, weightKg: 1.5, valueVnd: '' }
+    ]);
+  };
+
+  const handleRemoveItem = (id: string) => {
+    if (orderItems.length <= 1) return;
+    setOrderItems((prev) => prev.filter((i) => i.id !== id));
+  };
+
+  const handleItemChange = (id: string, field: keyof OrderItemRow, val: any) => {
+    setOrderItems((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, [field]: val } : item))
+    );
+  };
 
   const getAuthToken = () => localStorage.getItem('token') || localStorage.getItem('accessToken') || '';
 
@@ -89,11 +119,17 @@ const CreateOrder: React.FC = () => {
         DeliveryAddress: deliveryAddress,
         DeliveryLat: deliveryLat,
         DeliveryLng: deliveryLng,
-        TotalWeightKg: weightKg,
-        TotalCBM: cbm,
+        TotalWeightKg: totalWeightKg,
+        TotalCBM: 0,
         TotalPallets: 0,
         DeliverySpeed: selectedSpeed,
-        QuotedPrice: price
+        QuotedPrice: price,
+        Items: orderItems.map((item) => ({
+          ProductName: item.name || 'Hàng hóa khai báo',
+          Quantity: item.quantity || 1,
+          WeightKg: item.weightKg || 1,
+          UnitPrice: typeof item.valueVnd === 'number' ? item.valueVnd : null
+        }))
       };
 
       const response = await fetch('http://localhost:5200/api/customer/orders', {
@@ -232,6 +268,12 @@ const CreateOrder: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    if (pickupLat && pickupLng && deliveryLat && deliveryLng) {
+      fetchQuote(pickupLat, pickupLng, deliveryLat, deliveryLng, totalWeightKg, 0);
+    }
+  }, [totalWeightKg, serviceType, pickupLat, pickupLng, deliveryLat, deliveryLng]);
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files || e.target.files.length === 0) return;
     setIsOcrLoading(true);
@@ -257,15 +299,31 @@ const CreateOrder: React.FC = () => {
 
       if (res.ok) {
         const data = await res.json();
-        if (data.address) setDeliveryAddress(data.address);
-        if (data.senderAddress) setPickupAddress(data.senderAddress);
-        if (data.weightKg) setWeightKg(data.weightKg);
         if (data.senderName) setSenderName(data.senderName);
-        if (data.receiverName) setReceiverName(data.receiverName);
         if (data.senderPhone) setSenderPhone(data.senderPhone);
+        if (data.senderAddress) setPickupAddress(data.senderAddress);
+        if (data.senderLat && data.senderLng) {
+          setPickupLat(data.senderLat);
+          setPickupLng(data.senderLng);
+        }
+
+        if (data.receiverName) setReceiverName(data.receiverName);
         if (data.receiverPhone) setReceiverPhone(data.receiverPhone);
-        if (data.itemName) setItemName(data.itemName);
-        if (data.itemValue) setItemValue(data.itemValue);
+        if (data.address) setDeliveryAddress(data.address);
+        if (data.receiverLat && data.receiverLng) {
+          setDeliveryLat(data.receiverLat);
+          setDeliveryLng(data.receiverLng);
+        }
+
+        if (data.itemName || data.weightKg || data.itemValue) {
+          setOrderItems([{
+            id: `item-${Date.now()}`,
+            name: data.itemName || 'Hàng hóa quét OCR',
+            quantity: 1,
+            weightKg: data.weightKg || 1.5,
+            valueVnd: data.itemValue || ''
+          }]);
+        }
         if (data.notes) setNotes(data.notes);
         if (data.deliverySpeed === 'EXPRESS' || data.deliverySpeed === 'STANDARD') setSelectedSpeed(data.deliverySpeed as 'EXPRESS' | 'STANDARD');
 
@@ -367,7 +425,7 @@ const CreateOrder: React.FC = () => {
                         setPickupLat(lat);
                         setPickupLng(lng);
                         if (lat && lng && deliveryLat && deliveryLng) {
-                          fetchQuote(lat, lng, deliveryLat, deliveryLng, weightKg, cbm);
+                          fetchQuote(lat, lng, deliveryLat, deliveryLng, totalWeightKg, 0);
                         }
                       }}
                       icon="location_on"
@@ -407,7 +465,7 @@ const CreateOrder: React.FC = () => {
                         setDeliveryLat(lat);
                         setDeliveryLng(lng);
                         if (pickupLat && pickupLng && lat && lng) {
-                          fetchQuote(pickupLat, pickupLng, lat, lng, weightKg, cbm);
+                          fetchQuote(pickupLat, pickupLng, lat, lng, totalWeightKg, 0);
                         }
                       }}
                       icon="location_away"
@@ -418,56 +476,88 @@ const CreateOrder: React.FC = () => {
                 </section>
               </div>
 
-              {/* Package Info */}
+              {/* Package Info (Multi-item list) */}
               <section className="bg-white p-8 rounded-3xl shadow-sm hover:shadow-md transition-shadow duration-300 border border-slate-100 space-y-6">
-                <div className="flex items-center gap-2">
-                  <span className="p-2 bg-purple-50 text-purple-600 rounded-lg material-symbols-outlined">package_2</span>
-                  <h3 className="font-sans text-[20px] font-semibold text-slate-900">Chi Tiết Hàng Hóa</h3>
+                <div className="flex justify-between items-center">
+                  <div className="flex items-center gap-2">
+                    <span className="p-2 bg-purple-50 text-purple-600 rounded-lg material-symbols-outlined">package_2</span>
+                    <h3 className="font-sans text-[20px] font-semibold text-slate-900">Chi Tiết Hàng Hóa ({orderItems.length})</h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddItem}
+                    className="px-4 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 font-semibold text-xs transition-colors flex items-center gap-1 shadow-sm"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">add</span>
+                    Thêm hàng hóa
+                  </button>
                 </div>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-[12px] font-bold text-slate-400 uppercase">Tên Hàng Hóa</label>
-                    <input
-                      value={itemName}
-                      onChange={(e) => setItemName(e.target.value)}
-                      className="w-full bg-slate-50 border-none rounded-xl py-3 px-4 focus:ring-2 focus:ring-purple-500/20 outline-none font-semibold text-slate-700 transition-all"
-                      placeholder="VD: Quần áo, Điện thoại..."
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[12px] font-bold text-slate-400 uppercase">Khối Lượng (kg)</label>
-                    <input
-                      value={weightKg}
-                      onChange={(e) => setWeightKg(Number(e.target.value))}
-                      className="w-full bg-slate-50 border-none rounded-xl py-3 px-4 focus:ring-2 focus:ring-purple-500/20 outline-none transition-all" type="number" step="0.1"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[12px] font-bold text-slate-400 uppercase">Thể Tích (CBM)</label>
-                    <input
-                      value={cbm}
-                      onChange={(e) => setCbm(Number(e.target.value))}
-                      className="w-full bg-slate-50 border-none rounded-xl py-3 px-4 focus:ring-2 focus:ring-purple-500/20 outline-none transition-all" type="number" step="0.1"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[12px] font-bold text-slate-400 uppercase">Giá Trị (VNĐ)</label>
-                    <input
-                      value={itemValue}
-                      onChange={(e) => setItemValue(Number(e.target.value) || '')}
-                      className="w-full bg-slate-50 border-none rounded-xl py-3 px-4 focus:ring-2 focus:ring-purple-500/20 outline-none transition-all" type="number"
-                      placeholder="VD: 500000"
-                    />
-                  </div>
+
+                <div className="space-y-4">
+                  {orderItems.map((item, index) => (
+                    <div key={item.id} className="p-4 bg-slate-50 rounded-2xl border border-slate-200/60 relative group space-y-3">
+                      <div className="flex justify-between items-center border-b border-slate-200/60 pb-2">
+                        <span className="text-xs font-bold text-purple-600 uppercase tracking-wider">Món #{index + 1}</span>
+                        {orderItems.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveItem(item.id)}
+                            className="text-slate-400 hover:text-red-500 text-xs font-semibold flex items-center gap-0.5 transition-colors"
+                          >
+                            <span className="material-symbols-outlined text-[16px]">delete</span>
+                            Xóa
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                        <div className="md:col-span-2 space-y-1">
+                          <label className="text-[11px] font-bold text-slate-400 uppercase">Tên Hàng Hóa (*)</label>
+                          <input
+                            value={item.name}
+                            onChange={(e) => handleItemChange(item.id, 'name', e.target.value)}
+                            className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 focus:ring-2 focus:ring-purple-500/20 outline-none font-semibold text-slate-800 text-sm"
+                            placeholder="VD: Laptop Dell, Linh kiện IT..."
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-bold text-slate-400 uppercase">Số Lượng</label>
+                          <input
+                            value={item.quantity}
+                            onChange={(e) => handleItemChange(item.id, 'quantity', Math.max(1, Number(e.target.value)))}
+                            className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 focus:ring-2 focus:ring-purple-500/20 outline-none font-semibold text-slate-800 text-sm"
+                            type="number"
+                            min="1"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-bold text-slate-400 uppercase">Khối Lượng / Món (kg)</label>
+                          <input
+                            value={item.weightKg}
+                            onChange={(e) => handleItemChange(item.id, 'weightKg', Number(e.target.value))}
+                            className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 focus:ring-2 focus:ring-purple-500/20 outline-none font-semibold text-slate-800 text-sm"
+                            type="number"
+                            step="0.1"
+                            min="0.1"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex justify-between items-center bg-purple-50/60 px-4 py-3 rounded-xl border border-purple-100">
+                  <span className="text-xs font-bold text-slate-600">Tổng trọng lượng quy đổi cước phí:</span>
+                  <span className="text-sm font-bold text-purple-700">{totalWeightKg} kg</span>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[12px] font-bold text-slate-400 uppercase">Ghi Chú</label>
+                  <label className="text-[12px] font-bold text-slate-400 uppercase">Ghi Chú Đơn Hàng</label>
                   <textarea
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    className="w-full bg-slate-50 border-none rounded-xl py-3 px-4 focus:ring-2 focus:ring-purple-500/20 outline-none transition-all min-h-[80px]"
-                    placeholder="Ghi chú thêm về đơn hàng..."
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 focus:ring-2 focus:ring-purple-500/20 outline-none transition-all min-h-[80px]"
+                    placeholder="Ghi chú thêm về đơn hàng (ví dụ: gọi trước 15 phút, cần giữ khô ráo)..."
                   />
                 </div>
 

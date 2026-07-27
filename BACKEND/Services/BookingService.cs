@@ -13,11 +13,13 @@ namespace BACKEND.Services
     {
         private readonly SmartLogAiContext _context;
         private readonly IEmailService _emailService;
+        private readonly IBlacklistValidationService _blacklistService;
 
-        public BookingService(SmartLogAiContext context, IEmailService emailService)
+        public BookingService(SmartLogAiContext context, IEmailService emailService, IBlacklistValidationService blacklistService)
         {
             _context = context;
             _emailService = emailService;
+            _blacklistService = blacklistService;
         }
 
         private async Task EnsureDocksSeededAsync()
@@ -150,6 +152,24 @@ namespace BACKEND.Services
                 throw new Exception("Loại dịch vụ không hợp lệ. Chỉ chấp nhận INBOUND hoặc OUTBOUND.");
             }
 
+            ServiceOrder? pickupOrder = null;
+            if (dto.OrderId.HasValue)
+            {
+                pickupOrder = await _context.ServiceOrders
+                    .Include(o => o.AssignedVehicle)
+                    .Include(o => o.AssignedDriver)
+                    .Include(o => o.PickupConfirmation)
+                    .Include(o => o.SlotBookings)
+                    .FirstOrDefaultAsync(o => o.OrderId == dto.OrderId.Value);
+                if (pickupOrder == null) throw new Exception("Không tìm thấy đơn hàng được chọn.");
+                if (pickupOrder.PickupConfirmation == null || pickupOrder.Status != "PICKED_UP")
+                    throw new Exception("Tài xế chưa xác nhận lấy hàng kèm chữ ký và ảnh.");
+                if (pickupOrder.SlotBookings.Any(b => b.Status != "CANCELLED"))
+                    throw new Exception("Đơn hàng đã có lịch xe vào kho.");
+                if (NormalizePlate(pickupOrder.AssignedVehicle?.TruckPlate ?? "") != NormalizePlate(dto.LicensePlate))
+                    throw new Exception("Biển số xe không khớp với xe đã được phân công.");
+            }
+
             // 1. Validate warehouse
             var warehouse = await _context.Warehouses.FindAsync(dto.WarehouseId);
             if (warehouse == null)
@@ -209,9 +229,11 @@ namespace BACKEND.Services
             }
             else
             {
-                if (vehicle.IsBlacklisted == true || vehicle.Status == "BLACKLISTED")
+                var blacklistDenied = await _blacklistService.CheckBlacklistAsync(vehicle.VehicleId, null);
+                if (blacklistDenied != null || vehicle.IsBlacklisted == true || vehicle.Status == "BLACKLISTED")
                 {
-                    throw new Exception($"Xe {dto.LicensePlate} đang nằm trong danh sách đen, không thể đặt lịch.");
+                    var reason = blacklistDenied?.Reason ?? vehicle.BlacklistReason ?? "Xe nằm trong danh sách hạn chế";
+                    throw new Exception($"Xe {dto.LicensePlate} đang nằm trong danh sách đen ({reason}), không thể đặt lịch.");
                 }
                 if (IsInspectionExpired(vehicle))
                 {
@@ -250,10 +272,15 @@ namespace BACKEND.Services
                 ScheduledStart = startOffset,
                 ScheduledEnd = endOffset,
                 Status = "CONFIRMED",
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = DateTime.UtcNow,
+                OrderId = pickupOrder?.OrderId,
+                DriverId = pickupOrder?.AssignedDriverId,
+                CustomerId = pickupOrder?.CustomerId,
+                CreatedBy = pickupOrder?.CreatedBy
             };
 
             _context.SlotBookings.Add(slotBooking);
+            if (pickupOrder != null) pickupOrder.Status = "SCHEDULED";
             await _context.SaveChangesAsync();
 
             // 9. Dispatch confirmation email

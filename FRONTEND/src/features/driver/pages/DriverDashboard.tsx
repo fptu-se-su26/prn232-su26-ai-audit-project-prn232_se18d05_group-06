@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { DriverLayout } from '../../../layouts/DriverLayout';
+import api from '../../../lib/api';
 
 // Import Separated Tab Views
 import { HomeTab } from '../components/tabs/HomeTab';
 import { RoutesTab } from '../components/tabs/RoutesTab';
 import { AlertsTab } from '../components/tabs/AlertsTab';
 import { ProfileTab } from '../components/tabs/ProfileTab';
+import { BookingsTab, DriverBooking } from '../components/tabs/BookingsTab';
 
 // Import Active Fullscreen Navigation
 import { ActiveNavigation } from '../components/ActiveNavigation';
@@ -25,6 +27,13 @@ interface RouteStop {
   orderId: string;
   cod: string;
   phone: string;
+  pickupConfirmed: boolean;
+  pickupConfirmedAt?: string;
+  cargoNotes?: string[];
+  orderItems?: {
+    lineId: number; skuCode: string; productName: string; quantity: number;
+    unit?: string; weightKg?: number; note?: string;
+  }[];
 }
 
 interface AlertNotification {
@@ -52,82 +61,167 @@ export const DriverDashboard: React.FC = () => {
   const [expandedStopId, setExpandedStopId] = useState<string | null>('NguyenVanA');
   const [isTripStarted, setIsTripStarted] = useState<boolean>(false);
 
-  // Odometer & Telemetries
-  const [odometer, setOdometer] = useState<number>(142);
-  const [fuelLevel, setFuelLevel] = useState<number>(65);
-  const [successRate] = useState<number>(98);
-  const [serviceDays] = useState<number>(15);
+  // Real API Data States
+  const [bookings, setBookings] = useState<DriverBooking[]>([]);
+  const [isLoadingBookings, setIsLoadingBookings] = useState<boolean>(false);
+  const [realDriverName, setRealDriverName] = useState<string>('');
 
-  // Stop Lists Database (Nguyen Van A, Tran Thi B, Le Van C)
-  const [stops, setStops] = useState<RouteStop[]>([
-    {
-      id: 'NguyenVanA',
-      destination: 'Nguyễn Văn A',
-      address: 'Tòa nhà Bitexco, Tầng 45, 2 Hải Triều, Phường Bến Nghé, Quận 1, TP. HCM',
-      eta: '10:45 AM',
-      distance: '5.2 km',
-      timeEst: '12 phút',
-      priority: 'HIGH',
-      status: 'DELIVERING',
-      orderId: '#ORD-9922',
-      cod: '540,000 đ',
-      phone: '090 123 4567',
-    },
-    {
-      id: 'TranThiB',
-      destination: 'Trần Thị B',
-      address: '456 Nguyễn Huệ, Quận 1, TP.HCM',
-      eta: '11:45 AM',
-      distance: '7.8 km',
-      timeEst: '18 phút',
-      priority: 'STANDARD',
-      status: 'PENDING',
-      orderId: '#ORD-9822',
-      cod: '0 đ',
-      phone: '091 987 6543',
-    },
-    {
-      id: 'LeVanC',
-      destination: 'Lê Văn C',
-      address: '789 Đinh Tiên Hoàng, Quận 1',
-      eta: '09:15 AM',
-      distance: '3.0 km',
-      timeEst: '8 phút',
-      priority: 'STANDARD',
-      status: 'COMPLETED',
-      orderId: '#ORD-9820',
-      cod: '120,000 đ',
-      phone: '098 765 4321',
-    },
-  ]);
 
-  const [completedStopsCount, setCompletedStopsCount] = useState<number>(1);
-  const totalStopsCount = 3;
 
-  // Alerts Database
-  const [alerts, setAlerts] = useState<AlertNotification[]>([
-    {
-      id: 'alert-1',
-      title: 'Tối ưu lộ trình AI',
-      description: 'Lộ trình đi TechCorp đã được cập nhật qua Cầu vượt Tân Bình để tránh ùn tắc.',
-      time: 'Vừa xong',
-      type: 'success',
-    },
-    {
-      id: 'alert-2',
-      title: 'Cảnh báo thời tiết',
-      description: 'Dự báo có mưa lớn diện rộng khu vực Quận 1 lúc 11:30 AM. Đề phòng đường trơn trượt.',
-      time: '15 phút trước',
-      type: 'warning',
-    },
-    {
-      id: 'alert-3',
-      title: 'Yêu cầu từ điều phối viên',
-      description: 'Xác nhận chữ ký của thủ kho TechCorp khi giao thiết bị phần cứng IT.',
-      time: '1 giờ trước',
-      type: 'info',
-    },
-  ]);
+  const fetchTodayBookings = async () => {
+    setIsLoadingBookings(true);
+    try {
+      const res = await api.get<DriverBooking[]>('/driver/bookings/today');
+      setBookings(res.data || []);
+    } catch (err) {
+      console.log('Using default mock bookings or failed to fetch bookings:', err);
+    } finally {
+      setIsLoadingBookings(false);
+    }
+  };
+
+  // Driver Real-time GPS Geolocation State
+  const [driverGps, setDriverGps] = useState<{ lat: number; lng: number }>({ lat: 10.8061, lng: 106.6508 });
+  const [gpsStatus, setGpsStatus] = useState<string>('GPS Mặc định (TP.HCM)');
+
+  // Haversine Distance helper (km)
+  const getDistanceKm = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
+    const R = 6371;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos((lat1 * Math.PI) / 180) *
+        Math.cos((lat2 * Math.PI) / 180) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return Math.max(0.5, parseFloat((R * c).toFixed(1)));
+  };
+
+  const fetchDriverTasks = async (currentGps = driverGps) => {
+    try {
+      const res = await api.get<any[]>('/driver/tasks');
+      if (res.data) {
+        const mappedStops: RouteStop[] = res.data.map((t: any) => {
+          const destLat = t.pickupLat || 10.7719;
+          const destLng = t.pickupLng || 106.7042;
+          const dist = getDistanceKm(currentGps.lat, currentGps.lng, destLat, destLng);
+          const estMin = Math.round(dist * 3.5);
+
+          return {
+            id: t.orderId.toString(),
+            destination: t.customerName || 'Khách hàng',
+            address: t.pickupAddress || t.deliveryAddress || 'Địa chỉ kho',
+            eta: t.pickupScheduledAt ? new Date(t.pickupScheduledAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '14:00',
+            distance: `${dist} km`,
+            timeEst: `${estMin} phút`,
+            priority: t.priority === 'HIGH' ? 'HIGH' : 'STANDARD',
+            // Đây là danh sách điểm lấy hàng: sau khi có chữ ký + ảnh,
+            // điểm lấy đã hoàn tất dù đơn tiếp tục sang bước đặt lịch/về kho.
+            status: (t.pickupConfirmed || t.status === 'PICKED_UP' || t.status === 'DELIVERED')
+              ? 'COMPLETED'
+              : (t.status === 'EN_ROUTE_PICKUP' || t.status === 'EN_ROUTE_WAREHOUSE')
+                ? 'DELIVERING'
+                : 'PENDING',
+            orderId: `#${t.orderCode}`,
+            cod: '0 đ',
+            phone: t.customerPhone || '090 123 4567',
+            pickupConfirmed: Boolean(t.pickupConfirmed),
+            pickupConfirmedAt: t.pickupConfirmedAt,
+            cargoNotes: t.cargoNotes || [],
+            orderItems: t.orderItems || [],
+          };
+        });
+        setStops(mappedStops);
+        setCompletedStopsCount(mappedStops.filter(s => s.status === 'COMPLETED').length);
+
+        if (res.data.length > 0) {
+          const taskAlerts: AlertNotification[] = res.data.map((t: any) => ({
+            id: `alert-task-${t.orderId}`,
+            title: `📦 Đơn lấy hàng được gán: #${t.orderCode}`,
+            description: `Địa điểm: ${t.pickupAddress || t.deliveryAddress}. Khách hàng: ${t.customerName || 'Khách hàng'}. Trọng lượng: ${t.totalWeightKg || 500} kg.`,
+            time: 'Vừa xong',
+            type: 'success',
+          }));
+          setAlerts((prev) => {
+            const filtered = prev.filter(a => !a.id.startsWith('alert-task-'));
+            return [...taskAlerts, ...filtered];
+          });
+        }
+      }
+    } catch (err) {
+      console.log('Failed to fetch real driver tasks, using active state:', err);
+    }
+  };
+
+  useEffect(() => {
+    // Request Browser Real-time GPS Geolocation
+    if ('geolocation' in navigator) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          setDriverGps(coords);
+          setGpsStatus('GPS Thực tế (Trình duyệt)');
+          fetchDriverTasks(coords);
+        },
+        (err) => {
+          console.log('Geolocation permission denied or error:', err.message);
+          setGpsStatus('GPS Định vị mặc định');
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    const fetchDriverData = async () => {
+      try {
+        const profileRes = await api.get('/driver/me');
+        if (profileRes.data) {
+          const prof = profileRes.data;
+          setRealDriverName(prof.fullName);
+
+          const profAlerts: AlertNotification[] = [];
+          if (prof.licenseExpired) {
+            profAlerts.push({
+              id: 'alert-lic-expired',
+              title: '⚠️ Cảnh báo giấy phép lái xe',
+              description: `Giấy phép lái xe ${prof.licenseNo} của bạn đã hết hạn (${prof.licenseExpiry}). Vui lòng cập nhật.`,
+              time: 'Hệ thống',
+              type: 'error',
+            });
+          }
+          if (prof.assignedVehicle?.inspectionExpired) {
+            profAlerts.push({
+              id: 'alert-insp-expired',
+              title: '⚠️ Cảnh báo kiểm định xe',
+              description: `Hạn đăng kiểm của phương tiện ${prof.assignedVehicle.truckPlate} đã hết hạn. Vui lòng làm việc với điều phối.`,
+              time: 'Hệ thống',
+              type: 'error',
+            });
+          }
+          if (profAlerts.length > 0) {
+            setAlerts((prev) => [...profAlerts, ...prev]);
+          }
+        }
+      } catch (e) {
+        console.log('Driver profile load fallback to active user', e);
+      }
+
+      fetchTodayBookings();
+      fetchDriverTasks();
+    };
+
+    fetchDriverData();
+  }, []);
+
+  const [stops, setStops] = useState<RouteStop[]>([]);
+  const [completedStopsCount, setCompletedStopsCount] = useState<number>(0);
+  const totalStopsCount = stops.length;
+  const successRate = totalStopsCount > 0 ? Math.round((completedStopsCount / totalStopsCount) * 100) : 100;
+  const odometer = totalStopsCount * 12.5;
+
+  // Real Alerts Database
+  const [alerts, setAlerts] = useState<AlertNotification[]>([]);
 
   // Audio mock beeping effect
   const playBeep = () => {
@@ -151,25 +245,28 @@ export const DriverDashboard: React.FC = () => {
     }
   };
 
-  // Telemetry Simulator
-  useEffect(() => {
-    const interval = setInterval(() => {
-      // Odometer slightly ticks up if online
-      if (isOnline) {
-        setOdometer((prev) => parseFloat((prev + 0.05).toFixed(2)));
-        // Fuel levels slightly decrease
-        setFuelLevel((prev) => {
-          if (prev <= 5) return 99; // auto-refuel simulation
-          return parseFloat((prev - 0.02).toFixed(2));
-        });
-      }
-    }, 8000);
 
-    return () => clearInterval(interval);
-  }, [isOnline]);
+
+  const defaultStop: RouteStop = {
+    id: '0',
+    destination: 'Chờ phân công nhiệm vụ',
+    address: 'Kho Tổng SmartLog AI, KCN Tân Bình, TP.HCM',
+    eta: '14:00',
+    distance: '0 km',
+    timeEst: '0 phút',
+    priority: 'STANDARD',
+    status: 'PENDING',
+    orderId: '#SO20260728001',
+    cod: '0 đ',
+    phone: '1900-5055',
+    pickupConfirmed: false
+  };
 
   // Active delivery stop
-  const activeStop = stops.find((s) => s.status === 'DELIVERING') || stops[0];
+  const activeStop =
+    stops.find((s) => s.status === 'DELIVERING') ||
+    stops.find((s) => s.status === 'PENDING') ||
+    defaultStop;
 
   // Action: Complete active delivery stop & transition
   const handleScanSuccess = () => {
@@ -202,8 +299,8 @@ export const DriverDashboard: React.FC = () => {
       // 3. Add success log to alert panel
       const newAlert: AlertNotification = {
         id: `alert-success-${Date.now()}`,
-        title: `Đã giao hàng thành công: ${activeStop.destination}`,
-        description: `Đơn hàng đã được xác nhận chữ ký điện tử thành công lúc ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}.`,
+        title: `📍 Đã đến nơi & giao hàng thành công: ${activeStop.destination}`,
+        description: `Hệ thống xác nhận đã hoàn thành điểm dừng tại ${activeStop.address} lúc ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}.`,
         time: 'Vừa xong',
         type: 'success',
       };
@@ -252,15 +349,15 @@ export const DriverDashboard: React.FC = () => {
     setShowMapModal(true);
   };
 
-  // Get dynamic percentage for progress bar
-  const progressPercent = Math.round((completedStopsCount / totalStopsCount) * 100);
+  // Get dynamic percentage for progress bar safely
+  const progressPercent = totalStopsCount > 0 ? Math.round((completedStopsCount / totalStopsCount) * 100) : 0;
 
   return (
     <DriverLayout
       activeTab={activeTab}
       setActiveTab={setActiveTab}
       onSosTrigger={() => setShowSosModal(true)}
-      driverName="Trần Văn A"
+      driverName={realDriverName || "Trần Văn A"}
       isOnline={isOnline}
     >
       {/* =========================================================================
@@ -273,8 +370,6 @@ export const DriverDashboard: React.FC = () => {
           completedStopsCount={completedStopsCount}
           totalStopsCount={totalStopsCount}
           odometer={odometer}
-          fuelLevel={fuelLevel}
-          serviceDays={serviceDays}
           progressPercent={progressPercent}
           activeStop={activeStop}
           successRate={successRate}
@@ -303,7 +398,18 @@ export const DriverDashboard: React.FC = () => {
       )}
 
       {/* =========================================================================
-          VIEW C: Alerts View (AlertsTab)
+          VIEW C: Bookings View (BookingsTab)
+          ========================================================================= */}
+      {activeTab === 'Bookings' && (
+        <BookingsTab
+          bookings={bookings}
+          isLoading={isLoadingBookings}
+          onRefresh={fetchTodayBookings}
+        />
+      )}
+
+      {/* =========================================================================
+          VIEW D: Alerts View (AlertsTab)
           ========================================================================= */}
       {activeTab === 'Alerts' && (
         <AlertsTab
@@ -313,11 +419,11 @@ export const DriverDashboard: React.FC = () => {
       )}
 
       {/* =========================================================================
-          VIEW D: Profile View (ProfileTab)
+          VIEW E: Profile View (ProfileTab)
           ========================================================================= */}
       {activeTab === 'Profile' && (
         <ProfileTab
-          driverName="Trần Văn A"
+          driverName={realDriverName || "Trần Văn A"}
         />
       )}
 
@@ -510,9 +616,31 @@ export const DriverDashboard: React.FC = () => {
         isOpen={showConfirmPage}
         onClose={() => setShowConfirmPage(false)}
         activeStop={activeStop}
-        onConfirmSuccess={() => {
+        onConfirmSuccess={async (signatureDataUrl, cargoPhotoDataUrl) => {
+          await api.post(`/driver/tasks/${activeStop.id}/confirm-pickup`, {
+            signatureDataUrl,
+            cargoPhotoDataUrl,
+          });
+          const confirmedAt = new Date().toISOString();
+          setStops((currentStops) => {
+            const updatedStops = currentStops.map((stop) =>
+              stop.id === activeStop.id
+                ? { ...stop, status: 'COMPLETED' as const, pickupConfirmed: true, pickupConfirmedAt: confirmedAt }
+                : stop
+            );
+            setCompletedStopsCount(updatedStops.filter((stop) => stop.status === 'COMPLETED').length);
+            return updatedStops;
+          });
           setShowConfirmPage(false);
-          handleScanSuccess();
+          playBeep();
+          await fetchDriverTasks();
+          setAlerts((prev) => [{
+            id: `pickup-${Date.now()}`,
+            title: `Đã xác nhận lấy hàng: ${activeStop.orderId}`,
+            description: 'Chữ ký và ảnh hàng hóa đã được lưu. Dispatcher hiện có thể đặt lịch xe vào kho.',
+            time: 'Vừa xong',
+            type: 'success',
+          }, ...prev]);
         }}
       />
 

@@ -135,11 +135,82 @@ namespace BACKEND.Services
         {
             var order = await GetOwnedOrderAsync(orderId, currentUserId);
             var invoice = await _context.Invoices
+                .Include(i => i.Order)
                 .Include(i => i.Payments)
                 .OrderByDescending(i => i.InvoiceId)
                 .FirstOrDefaultAsync(i => i.OrderId == order.OrderId);
 
-            return ToStatusDto(order, invoice, invoice?.Payments.OrderByDescending(p => p.PaymentId).FirstOrDefault());
+            var payment = invoice?.Payments.OrderByDescending(p => p.PaymentId).FirstOrDefault();
+            if (payment != null &&
+                !string.Equals(payment.Status, "CONFIRMED", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(payment.Status, "PAID", StringComparison.OrdinalIgnoreCase))
+            {
+                await TrySynchronizeFromPayOsAsync(payment);
+                await _context.SaveChangesAsync();
+            }
+
+            return ToStatusDto(order, invoice, payment);
+        }
+
+        private async Task TrySynchronizeFromPayOsAsync(Payment payment)
+        {
+            var payOsOrderCode = ExtractPayOsOrderCode(payment.PaymentCode);
+            if (!payOsOrderCode.HasValue) return;
+
+            try
+            {
+                var payOsClient = CreatePayOsClient();
+                var paymentLink = await payOsClient.PaymentRequests.GetAsync(payOsOrderCode.Value);
+                var remoteStatus = paymentLink.Status.ToString();
+
+                if (string.Equals(remoteStatus, "PAID", StringComparison.OrdinalIgnoreCase))
+                {
+                    var transaction = paymentLink.Transactions?.LastOrDefault();
+                    await ApplyPaymentResultAsync(
+                        payment,
+                        true,
+                        transaction?.Reference,
+                        payment.HashCode);
+                    _logger.LogInformation(
+                        "Synchronized paid PayOS transaction {OrderCode} for payment {PaymentId}",
+                        payOsOrderCode.Value,
+                        payment.PaymentId);
+                }
+                else if (string.Equals(remoteStatus, "CANCELLED", StringComparison.OrdinalIgnoreCase))
+                {
+                    payment.Status = "CANCELLED";
+                }
+            }
+            catch (Exception ex)
+            {
+                // Status reads must remain available if PayOS is temporarily unavailable.
+                _logger.LogWarning(ex, "Could not synchronize PayOS payment {PaymentId}", payment.PaymentId);
+            }
+        }
+
+        public async Task<int> SynchronizePendingPaymentsAsync(CancellationToken cancellationToken = default)
+        {
+            var pendingPayments = await _context.Payments
+                .Include(p => p.Invoice)
+                    .ThenInclude(i => i.Order)
+                .Where(p => p.PaymentMethod == "PAYOS" &&
+                            p.Status != "CONFIRMED" &&
+                            p.Status != "PAID" &&
+                            p.Status != "CANCELLED")
+                .ToListAsync(cancellationToken);
+
+            var synchronized = 0;
+            foreach (var payment in pendingPayments)
+            {
+                var previousStatus = payment.Status;
+                await TrySynchronizeFromPayOsAsync(payment);
+                if (!string.Equals(previousStatus, payment.Status, StringComparison.OrdinalIgnoreCase))
+                    synchronized++;
+            }
+
+            if (synchronized > 0)
+                await _context.SaveChangesAsync(cancellationToken);
+            return synchronized;
         }
 
         public async Task HandleWebhookAsync(Webhook webhook)

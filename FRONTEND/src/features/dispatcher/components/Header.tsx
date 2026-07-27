@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { clearAuthSession } from '../../../lib/authSession';
 
 interface HeaderProps {
   title: string;
@@ -20,6 +22,12 @@ export const Header: React.FC<HeaderProps> = ({
   onAiAssistantClick,
 }) => {
   const [showNotificationDropdown, setShowNotificationDropdown] = useState(false);
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    clearAuthSession();
+    navigate('/login', { replace: true });
+  };
 
   return (
     <header className="fixed right-0 top-0 z-40 flex h-16 w-full items-center justify-between border-b border-slate-300/70 bg-white/88 px-4 shadow-sm backdrop-blur md:w-[calc(100%-264px)] lg:px-5">
@@ -127,6 +135,16 @@ export const Header: React.FC<HeaderProps> = ({
             <p className="text-[11px] font-semibold text-slate-500">Ca vận hành</p>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="grid h-10 w-10 place-items-center rounded-md border border-rose-200 bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100 hover:text-rose-700"
+          title="Đăng xuất"
+          aria-label="Đăng xuất"
+        >
+          <span className="material-symbols-outlined text-[21px]">logout</span>
+        </button>
       </div>
     </header>
   );

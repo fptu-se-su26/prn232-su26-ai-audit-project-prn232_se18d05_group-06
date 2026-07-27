@@ -1,4 +1,5 @@
 import React from 'react';
+import { clearAuthSession } from '../lib/authSession';
 
 interface DriverLayoutProps {
   children: React.ReactNode;
@@ -20,9 +21,15 @@ export const DriverLayout: React.FC<DriverLayoutProps> = ({
   const tabs = [
     { id: 'Home', label: 'Home', icon: 'home' },
     { id: 'Routes', label: 'Routes', icon: 'route' },
+    { id: 'Bookings', label: 'Bookings (QR)', icon: 'qr_code' },
     { id: 'Alerts', label: 'Alerts', icon: 'notifications' },
     { id: 'Profile', label: 'Profile', icon: 'person' },
   ];
+
+  const handleLogout = () => {
+    clearAuthSession();
+    window.location.href = '/login';
+  };
 
   return (
     <div className="bg-[#f7f9fb] text-[#191c1e] min-h-screen flex flex-col font-body-md antialiased pb-[72px] md:pb-0 md:pl-64">
@@ -30,15 +37,19 @@ export const DriverLayout: React.FC<DriverLayoutProps> = ({
       <header className="md:hidden flex justify-between items-center h-14 px-margin-mobile w-full z-40 bg-white border-b border-[#c3c6d7] sticky top-0 shadow-sm">
         <div className="text-headline-md font-headline-md font-bold text-[#004ac6]">SmartLog AI</div>
         <div className="flex gap-2">
-          <button className="text-[#434655] hover:bg-[#e6e8ea] active:scale-95 duration-100 p-2 rounded-full h-10 w-10 flex items-center justify-center transition-colors">
-            <span className="material-symbols-outlined text-[24px]">help</span>
-          </button>
           <button 
             onClick={onSosTrigger}
             className="text-[#ba1a1a] hover:bg-[#ffdad6] active:scale-95 duration-100 p-2 rounded-full h-10 w-10 flex items-center justify-center transition-colors relative"
             title="SOS Alert"
           >
             <span className="material-symbols-outlined text-[24px] animate-pulse">sos</span>
+          </button>
+          <button 
+            onClick={handleLogout}
+            className="text-[#ba1a1a] hover:bg-[#ffdad6] active:scale-95 duration-100 p-2 rounded-full h-10 w-10 flex items-center justify-center transition-colors"
+            title="Đăng xuất"
+          >
+            <span className="material-symbols-outlined text-[22px]">logout</span>
           </button>
         </div>
       </header>
@@ -78,13 +89,21 @@ export const DriverLayout: React.FC<DriverLayoutProps> = ({
           })}
         </div>
 
-        <div className="px-6 mt-auto">
+        <div className="px-6 mt-auto space-y-3">
           <button 
             onClick={onSosTrigger}
-            className="w-full bg-[#ba1a1a] text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2 hover:bg-[#93000a] active:scale-95 duration-150 h-12 shadow-md hover:shadow-lg transition-all"
+            className="w-full bg-[#ba1a1a] text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2 hover:bg-[#93000a] active:scale-95 duration-150 h-11 shadow-md hover:shadow-lg transition-all"
           >
             <span className="material-symbols-outlined text-[22px]">sos</span>
             Initiate SOS
+          </button>
+
+          <button 
+            onClick={handleLogout}
+            className="w-full bg-white text-[#ba1a1a] border border-[#ffdad6] hover:bg-red-50 font-bold py-2.5 rounded-lg flex items-center justify-center gap-2 active:scale-95 duration-150 h-10 shadow-sm transition-all"
+          >
+            <span className="material-symbols-outlined text-[20px]">logout</span>
+            Đăng xuất
           </button>
         </div>
       </nav>

@@ -71,6 +71,7 @@ builder.Services.AddScoped<IInboundReceivingService, InboundReceivingService>();
 builder.Services.AddScoped<IBookingService, BookingService>();
 builder.Services.AddScoped<IGateService, GateService>();
 builder.Services.AddScoped<IDriverService, DriverService>();
+builder.Services.AddScoped<IDriverSelfService, DriverSelfService>();
 builder.Services.AddScoped<IBlacklistValidationService, BlacklistValidationService>();
 builder.Services.AddScoped<IS3StorageService, S3StorageService>();
 builder.Services.AddScoped<IStockAlertService, StockAlertService>();
@@ -87,7 +88,7 @@ builder.Services.AddScoped<IPricingEngineService, PricingEngineService>();
 builder.Services.AddScoped<IInvoiceService, InvoiceService>();
 builder.Services.AddScoped<IInvoiceOcrService, InvoiceOcrService>();
 builder.Services.AddScoped<IPaymentService, PaymentService>();
-// builder.Services.AddScoped<IPayOsPaymentService, PayOsPaymentService>(); // TODO: Implement PayOsPaymentService
+builder.Services.AddScoped<IPayOsPaymentService, PayOsPaymentService>();
 builder.Services.AddScoped<ICustomerChatbotService, CustomerChatbotService>();
 builder.Services.AddScoped<ICustomerTierService, CustomerTierService>();
 builder.Services.AddScoped<IMaintenanceService, MaintenanceService>();
@@ -104,6 +105,7 @@ builder.Services.AddHttpClient();
 // builder.Services.AddHostedService<StockAlertWorker>();
 // builder.Services.AddHostedService<MaintenanceAlertWorker>();
 // builder.Services.AddHostedService<OverstayAlertWorker>();
+builder.Services.AddHostedService<PayOsPaymentSyncWorker>();
 
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();

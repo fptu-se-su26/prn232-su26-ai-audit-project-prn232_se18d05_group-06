@@ -117,28 +117,72 @@ namespace BACKEND.Services
             var phones = new List<string>();
             var addresses = new List<string>();
 
+            // Extract all phone numbers in order using Regex
+            var phoneMatches = Regex.Matches(text, @"(?:0|\+84)[\d\.\s]{8,13}\d");
+            foreach (Match m in phoneMatches)
+            {
+                var cleanPhone = Regex.Replace(m.Value, @"[^\d\+]", "");
+                if (cleanPhone.Length >= 9 && cleanPhone.Length <= 12 && !phones.Contains(cleanPhone))
+                {
+                    phones.Add(cleanPhone);
+                }
+            }
+
             for (int i = 0; i < lines.Length; i++)
             {
                 var lowerLine = lines[i].ToLower();
-                
-                // Name
-                if (lowerLine == "họ tên:" || lowerLine == "họ tên" || lowerLine == "ho ten:" || lowerLine == "ho ten")
+
+                // Sender Section Detection (handles multi-column layout)
+                if (string.IsNullOrWhiteSpace(result.SenderName) && (lowerLine.Contains("người gửi") || lowerLine.Contains("nguoi gui") || lowerLine.Contains("sender")))
                 {
-                    if (i + 1 < lines.Length) names.Add(lines[i + 1]);
-                }
-                else if (lowerLine.StartsWith("họ tên:") && lowerLine.Length > 8)
-                {
-                    names.Add(lines[i].Substring(lines[i].IndexOf(':') + 1).Trim());
+                    var val = ExtractAfterColon(lines[i]);
+                    if (IsCandidateName(val))
+                    {
+                        result.SenderName = val;
+                    }
+                    else
+                    {
+                        for (int k = i + 1; k < Math.Min(lines.Length, i + 6); k++)
+                        {
+                            if (IsCandidateName(lines[k]))
+                            {
+                                result.SenderName = lines[k];
+                                break;
+                            }
+                        }
+                    }
                 }
 
-                // Phone
-                if (lowerLine == "điện thoại:" || lowerLine == "điện thoại" || lowerLine == "dien thoai:" || lowerLine == "dien thoai")
+                // Receiver Section Detection (handles multi-column layout)
+                if (string.IsNullOrWhiteSpace(result.ReceiverName) && (lowerLine.Contains("người nhận") || lowerLine.Contains("nguoi nhan") || lowerLine.Contains("receiver")))
                 {
-                    if (i + 1 < lines.Length) phones.Add(lines[i + 1]);
+                    var val = ExtractAfterColon(lines[i]);
+                    if (IsCandidateName(val) && !string.Equals(val, result.SenderName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        result.ReceiverName = val;
+                    }
+                    else
+                    {
+                        for (int k = i + 1; k < Math.Min(lines.Length, i + 8); k++)
+                        {
+                            if (IsCandidateName(lines[k]) && !string.Equals(lines[k], result.SenderName, StringComparison.OrdinalIgnoreCase))
+                            {
+                                result.ReceiverName = lines[k];
+                                break;
+                            }
+                        }
+                    }
                 }
-                else if (lowerLine.StartsWith("điện thoại:") && lowerLine.Length > 12)
+
+                // Generic Name
+                if (lowerLine == "họ tên:" || lowerLine == "họ tên" || lowerLine == "ho ten:" || lowerLine == "ho ten")
                 {
-                    phones.Add(lines[i].Substring(lines[i].IndexOf(':') + 1).Trim());
+                    if (i + 1 < lines.Length && IsCandidateName(lines[i + 1])) names.Add(lines[i + 1]);
+                }
+                else if (lowerLine.StartsWith("họ tên:") && lowerLine.Length > 6)
+                {
+                    var val = ExtractAfterColon(lines[i]);
+                    if (IsCandidateName(val)) names.Add(val);
                 }
 
                 // Address
@@ -147,12 +191,6 @@ namespace BACKEND.Services
                     if (i + 1 < lines.Length) 
                     {
                         var addr = lines[i + 1];
-                        
-                        // Handle column mixing from Azure OCR: 
-                        // Sometimes it reads "District 1 (Sender)" right below "Address (Receiver)".
-                        // To avoid mixing, we will only append i+2 if it clearly belongs to this address
-                        // Actually, it's safer to just rely on the first line of the address and let autocomplete handle the rest.
-                        
                         addresses.Add(addr);
                     }
                 }
@@ -164,7 +202,6 @@ namespace BACKEND.Services
                 // Weight
                 if (lowerLine.Contains("khối lượng") || lowerLine.Contains("khoi luong") || lowerLine.Contains("trọng lượng") || lowerLine.Contains("trong luong") || lowerLine.Contains("weight"))
                 {
-                    // Usually weight is on the same line or next line
                     var wText = lowerLine;
                     if (lowerLine == "khối lượng:" || lowerLine == "khối lượng" || lowerLine.StartsWith("trọng lượng"))
                     {
@@ -182,7 +219,7 @@ namespace BACKEND.Services
                 }
                 
                 // Delivery Speed
-                if (lowerLine.Contains("hỏa tốc") || lowerLine.Contains("nhanh") || lowerLine.Contains("express"))
+                if (lowerLine.Contains("hỏa tốc") || lowerLine.Contains("express"))
                 {
                     result.DeliverySpeed = "EXPRESS";
                 }
@@ -191,7 +228,7 @@ namespace BACKEND.Services
                     result.DeliverySpeed = "STANDARD";
                 }
 
-                // Item Name (guess based on "hàng hóa:", "nội dung:", "tên hàng:", "sản phẩm:")
+                // Item Name
                 if (string.IsNullOrEmpty(result.ItemName))
                 {
                     if (lowerLine == "nội dung:" || lowerLine == "nội dung" || lowerLine == "hàng hóa:" || lowerLine == "hàng hóa" || lowerLine == "tên hàng:" || lowerLine == "tên hàng" || lowerLine == "sản phẩm:" || lowerLine == "sản phẩm")
@@ -239,15 +276,19 @@ namespace BACKEND.Services
                 }
             }
 
-            _logger.LogInformation($"[OCR PARSED] ItemName: {result.ItemName}, ItemValue: {result.ItemValue}, Notes: {result.Notes}, SenderPhone: {result.SenderPhone}, ReceiverPhone: {result.ReceiverPhone}");
-            
-            // Assign extracted lists to Sender (0) and Receiver (1)
-            if (names.Count >= 1) result.SenderName = names[0];
-            if (names.Count >= 2) result.ReceiverName = names[1];
+            // Fallback for names
+            if (string.IsNullOrWhiteSpace(result.SenderName) && names.Count >= 1) result.SenderName = names[0];
+            if (string.IsNullOrWhiteSpace(result.ReceiverName))
+            {
+                if (names.Count >= 2) result.ReceiverName = names[1];
+                else if (names.Count == 1 && !string.Equals(result.SenderName, names[0], StringComparison.OrdinalIgnoreCase)) result.ReceiverName = names[0];
+            }
 
-            if (phones.Count >= 1) result.SenderPhone = phones[0].Replace(".", "").Replace(" ", "");
-            if (phones.Count >= 2) result.ReceiverPhone = phones[1].Replace(".", "").Replace(" ", "");
+            // Assign phones
+            if (phones.Count >= 1) result.SenderPhone = phones[0];
+            if (phones.Count >= 2) result.ReceiverPhone = phones[1];
 
+            // Assign addresses
             if (addresses.Count >= 1) 
             {
                 if (addresses.Count >= 2)
@@ -260,6 +301,19 @@ namespace BACKEND.Services
                     result.Address = addresses[0]; // Fallback if only 1 address found
                 }
             }
+
+            _logger.LogInformation($"[OCR PARSED RESULT] SenderName: {result.SenderName}, SenderPhone: {result.SenderPhone}, ReceiverName: {result.ReceiverName}, ReceiverPhone: {result.ReceiverPhone}, ItemName: {result.ItemName}");
+        }
+
+        private static bool IsCandidateName(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return false;
+            var t = text.Trim();
+            if (t.Length < 2 || t.Length > 40) return false;
+            var lower = t.ToLower();
+            if (lower.Contains("thông tin") || lower.Contains("họ tên") || lower.Contains("điện thoại") || lower.Contains("địa chỉ") || lower.Contains("ngày gửi") || lower.Contains("mã đơn") || lower.Contains("phí") || lower.Contains("hàng") || lower.Contains("dịch vụ") || lower.Contains("ghn") || lower.Contains("thu hộ") || lower.Contains("người trả"))
+                return false;
+            return t.Any(char.IsLetter);
         }
 
         private string ExtractAfterColon(string line)

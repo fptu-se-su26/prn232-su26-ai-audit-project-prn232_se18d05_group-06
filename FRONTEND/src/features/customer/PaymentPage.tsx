@@ -21,6 +21,7 @@ import {
 import Header from './Header';
 import Footer from './Footer';
 import api from '../../lib/api';
+import toast from 'react-hot-toast';
 
 type PayOsPaymentLink = {
   orderId: number;
@@ -217,12 +218,38 @@ const PaymentPage: React.FC = () => {
             normalizeStatus(searchParams.get('status')) === 'PAID';
 
           if (successFromReturn) {
-            navigate('/order-history', { replace: true });
+            toast.success('Thanh toán đơn hàng thành công!', {
+              duration: 5000,
+              style: {
+                borderRadius: '16px',
+                background: '#10b981',
+                color: '#fff',
+                fontWeight: 'bold',
+              }
+            });
+            navigate('/', { replace: true });
             return;
           }
         }
 
-        await refreshPageData();
+        const currentStatus = await refreshPageData();
+        const isPaid = normalizeStatus(currentStatus?.paymentStatus) === 'PAID' || normalizeStatus(currentStatus?.invoiceStatus) === 'PAID';
+        if (isPaid) {
+          toast.success('Thanh toán đơn hàng thành công!', {
+            duration: 3000,
+            style: {
+              borderRadius: '16px',
+              background: '#10b981',
+              color: '#fff',
+              fontWeight: 'bold',
+            },
+          });
+          navigate('/', { replace: true });
+          return;
+        }
+        if (!isPaid && !currentStatus?.checkoutUrl && !initialPaymentLink?.checkoutUrl) {
+          await createPaymentLink();
+        }
       } catch (err) {
         console.warn(readApiMessage(err, 'Không thể tải thông tin thanh toán.'));
       } finally {
@@ -236,6 +263,27 @@ const PaymentPage: React.FC = () => {
   const paid =
     normalizeStatus(paymentStatus?.paymentStatus) === 'PAID' || normalizeStatus(paymentStatus?.invoiceStatus) === 'PAID';
   const cancelled = normalizeStatus(paymentStatus?.paymentStatus) === 'CANCELLED';
+
+  useEffect(() => {
+    if (!orderId || paid) return;
+    const timer = window.setInterval(async () => {
+      try {
+        const status = await loadStatus();
+        const synchronizedPaid =
+          normalizeStatus(status?.paymentStatus) === 'CONFIRMED' ||
+          normalizeStatus(status?.paymentStatus) === 'PAID' ||
+          normalizeStatus(status?.invoiceStatus) === 'PAID';
+        if (synchronizedPaid) {
+          toast.success('Hệ thống đã xác nhận thanh toán thành công.');
+          await loadOrderSummary();
+          navigate('/', { replace: true });
+        }
+      } catch {
+        // Keep polling; a transient PayOS/network error should not interrupt the page.
+      }
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [orderId, paid]);
   const statusHasAppliedVoucher = Boolean(paymentStatus?.voucherCode || (paymentStatus?.discountAmount ?? 0) > 0);
   const linkHasAppliedVoucher = Boolean(paymentLink?.voucherCode || (paymentLink?.discountAmount ?? 0) > 0);
   const paymentView = statusHasAppliedVoucher
@@ -714,9 +762,12 @@ const CheckoutSummary = ({
 
     <div className="mt-5 grid gap-3">
       {paid ? (
-        <button className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-5 text-sm font-black text-white">
+        <button
+          onClick={() => { window.location.href = '/'; }}
+          className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-5 text-sm font-black text-white hover:bg-emerald-700 transition cursor-pointer"
+        >
           <CheckCircle2 size={18} />
-          Đã thanh toán
+          Đã thanh toán - Trở về trang chủ
         </button>
       ) : checkoutReady ? (
         <a

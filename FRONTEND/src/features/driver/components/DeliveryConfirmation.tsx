@@ -12,13 +12,23 @@ interface RouteStop {
   orderId: string;
   cod: string;
   phone: string;
+  cargoNotes?: string[];
+  orderItems?: {
+    lineId: number;
+    skuCode: string;
+    productName: string;
+    quantity: number;
+    unit?: string;
+    weightKg?: number;
+    note?: string;
+  }[];
 }
 
 interface DeliveryConfirmationProps {
   isOpen: boolean;
   onClose: () => void;
   activeStop: RouteStop;
-  onConfirmSuccess: () => void;
+  onConfirmSuccess: (signatureDataUrl: string, cargoPhotoDataUrl: string) => Promise<void>;
 }
 
 interface ChecklistItem {
@@ -33,16 +43,31 @@ export const DeliveryConfirmation: React.FC<DeliveryConfirmationProps> = ({
   activeStop,
   onConfirmSuccess,
 }) => {
-  // Items database
-  const [items] = useState<ChecklistItem[]>([
-    { id: 'item-1', name: 'Bộ định tuyến không dây Wi-Fi 6 AX3000', details: 'Số lượng: 1 • Mã: WTR-AX3K-99' },
-    { id: 'item-2', name: 'Cáp mạng CAT6 UTP 20m', details: 'Số lượng: 2 • Mã: CBL-C6-20M' },
-  ]);
-  const [checkedIds, setCheckedIds] = useState<string[]>(['item-1', 'item-2']);
+  // Items derived from real declared order items
+  const itemsList: ChecklistItem[] = (activeStop?.orderItems && activeStop.orderItems.length > 0)
+    ? activeStop.orderItems.map((item) => ({
+        id: `item-${item.lineId}`,
+        name: item.productName || item.skuCode,
+        details: `Số lượng: ${item.quantity} ${item.unit || 'Cái'} • Mã SKU: ${item.skuCode}${item.note ? ` • Ghi chú: ${item.note}` : ''}`
+      }))
+    : [
+        { id: 'item-1', name: 'Bộ định tuyến không dây Wi-Fi 6 AX3000', details: 'Số lượng: 1 • Mã: WTR-AX3K-99' },
+        { id: 'item-2', name: 'Cáp mạng CAT6 UTP 20m', details: 'Số lượng: 2 • Mã: CBL-C6-20M' },
+      ];
+
+  const [checkedIds, setCheckedIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (itemsList.length > 0) {
+      setCheckedIds(itemsList.map(i => i.id));
+    }
+  }, [activeStop]);
 
   // Photo Cargo snapshot states
   const [isCapturing, setIsCapturing] = useState<boolean>(false);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Electronic Signature Canvas states
   const [isDrawing, setIsDrawing] = useState<boolean>(false);
@@ -90,16 +115,43 @@ export const DeliveryConfirmation: React.FC<DeliveryConfirmationProps> = ({
     }
   };
 
-  // Trigger cargo image snapshot mockup
-  const handleAddPhoto = () => {
+  const handlePhotoSelected = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/') || file.size > 5 * 1024 * 1024) {
+      setSubmitError('Vui lòng chọn ảnh hợp lệ, dung lượng tối đa 5 MB.');
+      return;
+    }
     setIsCapturing(true);
+    setSubmitError(null);
     playCameraShutterSound();
-    
-    setTimeout(() => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      setPhotoPreview(String(reader.result));
       setIsCapturing(false);
-      // Simulated cargo barcode drop-off package photo URL
-      setPhotoPreview('https://lh3.googleusercontent.com/aida-public/AB6AXuCV3HB7jIUDekm1qtBEwLR7yglIuWN-XBfAEdH6QbsjfmYOr5r5Ha1Y7S_cKOTLkU7jFVPX0IYn7aBuNr_62yZaDQ5lQ8cqy2-MYGRPjtG2XQRMnEQ9cStR1KEwjvMVjigERAjyY-5DeA441wmqSTyS2mZwnISX0gBsykt17pMBN6kxHCe1EjiCZ3c3yAxtNbVjWbH0CMebUsBTmbdQRgAcdwUF319GgrvgfnVYoPv0VH2VNp7IbcXe-04MjIF6LNHMhjfdmgf9mOze');
-    }, 1200);
+    };
+    reader.onerror = () => {
+      setSubmitError('Không thể đọc ảnh đã chọn.');
+      setIsCapturing(false);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmit = async () => {
+    const canvas = canvasRef.current;
+    if (!canvas || !hasSigned || !photoPreview || checkedIds.length !== itemsList.length) {
+      setSubmitError('Cần kiểm đủ kiện hàng, chụp ảnh và ký xác nhận.');
+      return;
+    }
+    setIsSubmitting(true);
+    setSubmitError(null);
+    try {
+      await onConfirmSuccess(canvas.toDataURL('image/png'), photoPreview);
+    } catch (error: any) {
+      setSubmitError(error?.response?.data?.message || 'Không thể xác nhận lấy hàng. Vui lòng thử lại.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // Checklist handler
@@ -198,7 +250,7 @@ export const DeliveryConfirmation: React.FC<DeliveryConfirmationProps> = ({
         >
           <span className="material-symbols-outlined">arrow_back</span>
         </button>
-        <h1 className="ml-2 font-headline-md text-headline-md text-[#191c1e] font-bold tracking-tight text-lg sm:text-xl">Xác nhận giao hàng</h1>
+        <h1 className="ml-2 font-headline-md text-headline-md text-[#191c1e] font-bold tracking-tight text-lg sm:text-xl">Xác nhận đã lấy hàng</h1>
       </header>
 
       {/* Main Content Canvas */}
@@ -210,8 +262,22 @@ export const DeliveryConfirmation: React.FC<DeliveryConfirmationProps> = ({
             <span className="material-symbols-outlined text-[#004ac6]">inventory_2</span>
             <h2 className="font-label-xl text-sm font-bold text-[#191c1e]">Kiểm tra kiện hàng</h2>
           </div>
+          {activeStop?.cargoNotes && activeStop.cargoNotes.length > 0 && (
+            <div className="bg-[#fff8f6] border border-[#ffdad6] p-3 rounded-lg flex flex-col gap-1">
+              <div className="flex items-center gap-1.5 text-[#ba1a1a] font-bold text-xs">
+                <span className="material-symbols-outlined text-[16px]">sticky_note_2</span>
+                <span>Ghi chú từ khách hàng khai báo:</span>
+              </div>
+              <ul className="list-disc list-inside text-xs text-[#434655] font-medium space-y-0.5">
+                {activeStop.cargoNotes.map((note, idx) => (
+                  <li key={idx}>{note}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div className="flex flex-col gap-2">
-            {items.map((item) => {
+            {itemsList.map((item) => {
               const isChecked = checkedIds.includes(item.id);
               return (
                 <label 
@@ -257,11 +323,10 @@ export const DeliveryConfirmation: React.FC<DeliveryConfirmationProps> = ({
               </button>
             </div>
           ) : (
-            <button 
-              onClick={handleAddPhoto}
-              disabled={isCapturing}
+            <label
               className="w-full h-[140px] border-2 border-dashed border-[#c3c6d7] rounded-lg flex flex-col items-center justify-center gap-2 bg-gray-50 hover:bg-[#f2f4f6]/60 transition-colors text-[#004ac6] focus:ring-2 focus:ring-[#004ac6] focus:outline-none"
             >
+              <input type="file" accept="image/*" capture="environment" className="hidden" onChange={handlePhotoSelected} />
               {isCapturing ? (
                 <>
                   <span className="material-symbols-outlined text-[36px] animate-spin">sync</span>
@@ -273,7 +338,7 @@ export const DeliveryConfirmation: React.FC<DeliveryConfirmationProps> = ({
                   <span className="font-bold text-xs">Nhấn để chụp ảnh</span>
                 </>
               )}
-            </button>
+            </label>
           )}
         </section>
 
@@ -282,7 +347,7 @@ export const DeliveryConfirmation: React.FC<DeliveryConfirmationProps> = ({
           <div className="flex justify-between items-center pb-1">
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-[#004ac6]">draw</span>
-              <h2 className="font-label-xl text-sm font-bold text-[#191c1e]">Chữ ký người nhận</h2>
+              <h2 className="font-label-xl text-sm font-bold text-[#191c1e]">Chữ ký xác nhận tại điểm lấy hàng</h2>
             </div>
             {hasSigned && (
               <button 
@@ -333,7 +398,7 @@ export const DeliveryConfirmation: React.FC<DeliveryConfirmationProps> = ({
               <span className="material-symbols-outlined text-sm">info</span>
               <span className="font-bold text-xs uppercase tracking-wide">Tổng thu hộ (COD)</span>
             </div>
-            <div className="font-headline-lg-mobile text-[#151b2b] font-bold text-xl sm:text-2xl leading-snug">Đã thu: {activeStop.cod}</div>
+            <div className="font-headline-lg-mobile text-[#151b2b] font-bold text-xl sm:text-2xl leading-snug">Bằng chứng lấy hàng</div>
           </div>
           {/* Checkmark badge */}
           <div className="w-10 h-10 rounded-full bg-[#151b2b] text-[#dde2f8] flex items-center justify-center relative z-10 shadow-md">
@@ -345,12 +410,14 @@ export const DeliveryConfirmation: React.FC<DeliveryConfirmationProps> = ({
       {/* Bottom Action Bar */}
       <div className="fixed bottom-0 left-0 right-0 w-full bg-white border-t border-[#c3c6d7] px-margin-mobile pt-4 pb-8 z-40 shadow-[0_-8px_24px_rgba(0,0,0,0.04)]">
         <div className="max-w-lg mx-auto">
+          {submitError && <p className="mb-2 text-center text-sm font-semibold text-red-600">{submitError}</p>}
           <button 
-            onClick={onConfirmSuccess}
-            className="w-full h-[56px] bg-[#004ac6] hover:bg-[#2563eb] text-white rounded-xl font-bold text-base flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-md"
+            onClick={handleSubmit}
+            disabled={isSubmitting || !hasSigned || !photoPreview || checkedIds.length !== itemsList.length}
+            className="w-full h-[56px] bg-[#004ac6] hover:bg-[#2563eb] disabled:bg-gray-400 text-white rounded-xl font-bold text-base flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-md"
           >
             <span className="material-symbols-outlined">check_circle</span>
-            Xác nhận giao hàng thành công
+            {isSubmitting ? 'Đang lưu bằng chứng...' : 'Xác nhận đã lấy hàng'}
           </button>
         </div>
       </div>
