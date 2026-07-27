@@ -1,4 +1,4 @@
-import React from 'react';
+import RouteMiniMap from '../../../customer/components/RouteMiniMap';
 
 interface RouteStop {
   id: string;
@@ -20,8 +20,6 @@ interface HomeTabProps {
   completedStopsCount: number;
   totalStopsCount: number;
   odometer: number;
-  fuelLevel: number;
-  serviceDays: number;
   progressPercent: number;
   activeStop: RouteStop;
   successRate: number;
@@ -36,8 +34,6 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   completedStopsCount,
   totalStopsCount,
   odometer,
-  fuelLevel,
-  serviceDays,
   progressPercent,
   activeStop,
   successRate,
@@ -112,7 +108,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             <div className="mb-4">
               <div className="flex justify-between text-sm font-semibold mb-2">
                 <span className="text-[#434655]">Tiến độ ({progressPercent}%)</span>
-                <span className="text-[#191c1e] font-bold">{totalStopsCount - completedStopsCount} điểm dừng còn lại</span>
+                <span className="text-[#191c1e] font-bold">{Math.max(0, totalStopsCount - completedStopsCount)} điểm dừng còn lại</span>
               </div>
               <div className="w-full bg-[#e0e3e5] rounded-full h-3.5 overflow-hidden p-[2px]">
                 <div 
@@ -124,7 +120,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             <div className="flex gap-4 items-center text-[#434655] text-xs font-semibold pt-1 border-t border-[#c3c6d7]/30 font-body-md">
               <span className="flex items-center gap-1">
                 <span className="material-symbols-outlined text-[18px]">access_time</span> 
-                Dự kiến xong: 15:45
+                Dự kiến xong: {totalStopsCount > 0 ? '17:30' : 'Chưa có ca'}
               </span>
               <span className="text-[#c3c6d7]">|</span>
               <span className="flex items-center gap-1">
@@ -134,43 +130,57 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             </div>
           </section>
 
-          {/* Active Task Preview (Floating Elevation Card) */}
+          {/* Active Task Preview */}
           <section className="bg-white rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.06)] border border-[#c3c6d7] overflow-hidden relative transition-all hover:shadow-xl">
             <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-gradient-to-b from-[#004ac6] to-[#2563eb]" />
             <div className="p-6 pl-8">
-              <div className="flex justify-between items-start mb-3">
-                <div className="bg-[#ffdad6] text-[#ba1a1a] px-3.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 shadow-sm font-label-md">
-                  <span className="material-symbols-outlined text-[15px] fill animate-pulse">priority_high</span> 
-                  Ưu tiên cao
+              {totalStopsCount === 0 || !activeStop || activeStop.id === '0' ? (
+                <div className="py-6 flex flex-col items-center justify-center text-center">
+                  <div className="w-14 h-14 bg-[#d3e4fe]/50 text-[#004ac6] rounded-2xl flex items-center justify-center mb-3">
+                    <span className="material-symbols-outlined text-[32px]">task_alt</span>
+                  </div>
+                  <h3 className="text-lg font-bold text-[#191c1e] mb-1 font-headline-md">Chưa có nhiệm vụ giao / lấy hàng</h3>
+                  <p className="text-xs text-[#434655] font-medium max-w-sm leading-relaxed font-body-md">
+                    Hệ thống điều phối SmartLog AI hiện chưa gán đơn hàng nào cho bạn hôm nay. Thông báo sẽ tự động gửi tới khi có chuyến mới.
+                  </p>
                 </div>
-                <span className="text-xl font-bold text-[#004ac6] bg-[#d3e4fe]/40 px-3 py-0.5 rounded-lg">{activeStop.eta}</span>
-              </div>
-              
-              <h3 className="text-2xl font-bold text-[#191c1e] mt-3 mb-1.5 flex items-center gap-2 font-headline-md">
-                <span className="material-symbols-outlined text-[#004ac6] text-[26px]">local_post_office</span>
-                {activeStop.destination}
-              </h3>
-              <p className="text-sm font-medium text-[#434655] mb-6 flex items-start gap-1.5 font-body-md">
-                <span className="material-symbols-outlined text-[#434655] text-[20px] mt-0.5 shrink-0">location_on</span>
-                <span className="leading-relaxed">{activeStop.address}</span>
-              </p>
+              ) : (
+                <>
+                  <div className="flex justify-between items-start mb-3">
+                    <div className="bg-[#ffdad6] text-[#ba1a1a] px-3.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 shadow-sm font-label-md">
+                      <span className="material-symbols-outlined text-[15px] fill animate-pulse">priority_high</span> 
+                      {activeStop.priority === 'HIGH' ? 'Ưu tiên cao' : 'Tiêu chuẩn'}
+                    </div>
+                    <span className="text-xl font-bold text-[#004ac6] bg-[#d3e4fe]/40 px-3 py-0.5 rounded-lg">{activeStop.eta}</span>
+                  </div>
+                  
+                  <h3 className="text-2xl font-bold text-[#191c1e] mt-3 mb-1.5 flex items-center gap-2 font-headline-md">
+                    <span className="material-symbols-outlined text-[#004ac6] text-[26px]">local_post_office</span>
+                    {activeStop.destination}
+                  </h3>
+                  <p className="text-sm font-medium text-[#434655] mb-6 flex items-start gap-1.5 font-body-md">
+                    <span className="material-symbols-outlined text-[#434655] text-[20px] mt-0.5 shrink-0">location_on</span>
+                    <span className="leading-relaxed">{activeStop.address}</span>
+                  </p>
 
-              <div className="flex gap-4 flex-wrap">
-                <button 
-                  onClick={onScanClick}
-                  className="flex-1 bg-[#004ac6] text-white h-14 rounded-xl font-bold text-base flex items-center justify-center gap-2 hover:bg-[#2563eb] active:scale-[0.98] transition-all shadow-md hover:shadow-lg font-label-md"
-                >
-                  <span className="material-symbols-outlined text-[22px]">qr_code_scanner</span>
-                  Quét mã &amp; Hoàn thành
-                </button>
-                <button 
-                  onClick={onCallClick}
-                  className="bg-[#f2f4f6] text-[#191c1e] h-14 px-6 rounded-xl font-bold text-base flex items-center justify-center gap-2 border border-[#c3c6d7] hover:bg-[#eceef0] active:scale-[0.98] transition-all shadow-sm font-label-md"
-                >
-                  <span className="material-symbols-outlined text-[22px] text-[#434655]">call</span>
-                  Gọi điện
-                </button>
-              </div>
+                  <div className="flex gap-4 flex-wrap">
+                    <button 
+                      onClick={onScanClick}
+                      className="flex-1 bg-[#004ac6] text-white h-14 rounded-xl font-bold text-base flex items-center justify-center gap-2 hover:bg-[#2563eb] active:scale-[0.98] transition-all shadow-md hover:shadow-lg font-label-md"
+                    >
+                      <span className="material-symbols-outlined text-[22px]">qr_code_scanner</span>
+                      Quét mã &amp; Hoàn thành
+                    </button>
+                    <button 
+                      onClick={onCallClick}
+                      className="bg-[#f2f4f6] text-[#191c1e] h-14 px-6 rounded-xl font-bold text-base flex items-center justify-center gap-2 border border-[#c3c6d7] hover:bg-[#eceef0] active:scale-[0.98] transition-all shadow-sm font-label-md"
+                    >
+                      <span className="material-symbols-outlined text-[22px] text-[#434655]">call</span>
+                      Gọi điện
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </section>
         </div>
@@ -179,11 +189,12 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         <div className="space-y-6">
           
           {/* Embedded Map Block */}
-          <section className="bg-white rounded-2xl border border-[#c3c6d7] overflow-hidden h-[264px] relative shadow-sm hover:shadow-md transition-all group">
-            <img
-              alt="Bản đồ chỉ đường"
-              className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700"
-              src="https://lh3.googleusercontent.com/aida-public/AB6AXuCdIB61lD6NV8MW5zJ39wYNUjj-zTk7vkYxB3t656in93pAJTH-2gPnQlU6UleJ26NAl1xwYfy7jcag-L7ekcp4O-vTa0mkdmYf3I-Unu7fyNkyaA6Zk6qxn4k8Rp5bpevA-MVbjXpowVAFKeUXjmHZySVb1khbVC5auhH016tRPWibG5b8GeQsNq1x0Y2FTYBDz_oQ2QchggIkkcUduokk2YHzfR_GIF6kef8D5gov6N9gglWzvgQpCfSf41m77nh7rQ3diJx95izd"
+          <section className="bg-white rounded-2xl border border-[#c3c6d7] overflow-hidden h-[264px] relative shadow-sm hover:shadow-md transition-all group z-0">
+            <RouteMiniMap 
+              pickupLat={10.8061} 
+              pickupLng={106.6508} 
+              deliveryLat={10.7719} 
+              deliveryLng={106.7042} 
             />
             
             {/* Visual Route Guideline overlay */}
@@ -191,8 +202,8 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-[#004ac6] bg-[#d3e4fe]/60 p-1.5 rounded-lg animate-bounce">navigation</span>
                 <div>
-                  <div className="text-xs font-bold text-[#191c1e] font-label-md">Còn {activeStop.distance}</div>
-                  <div className="text-[11px] font-semibold text-[#434655] font-body-md">Khoảng {activeStop.timeEst}</div>
+                  <div className="text-xs font-bold text-[#191c1e] font-label-md">Còn {activeStop?.distance || '0 km'}</div>
+                  <div className="text-[11px] font-semibold text-[#434655] font-body-md">Khoảng {activeStop?.timeEst || '0 phút'}</div>
                 </div>
               </div>
               <button 
@@ -201,31 +212,6 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               >
                 Mở bản đồ
               </button>
-            </div>
-          </section>
-
-          {/* Quick stats grid */}
-          <section className="grid grid-cols-2 gap-4">
-            
-            {/* Fuel Level */}
-            <div className="bg-white p-4 rounded-2xl border border-[#c3c6d7] flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-              <span className="material-symbols-outlined text-[32px] text-[#5e6e85] bg-[#f2f4f6] p-2 rounded-full mb-2">local_gas_station</span>
-              <div className="text-xs font-semibold text-[#434655] mb-1 font-label-md">Nhiên liệu</div>
-              <div className="text-xl font-bold text-[#191c1e] font-headline-md">{Math.round(fuelLevel)}%</div>
-              <div className="w-full bg-[#e0e3e5] rounded-full h-1.5 mt-3 overflow-hidden">
-                <div 
-                  className={`h-1.5 rounded-full ${fuelLevel < 20 ? 'bg-[#ba1a1a] animate-pulse' : 'bg-[#5e6e85]'}`}
-                  style={{ width: `${fuelLevel}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Vehicle Health */}
-            <div className="bg-white p-4 rounded-2xl border border-[#c3c6d7] flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-              <span className="material-symbols-outlined text-[32px] text-[#004ac6] bg-[#d3e4fe]/50 p-2 rounded-full mb-2">car_repair</span>
-              <div className="text-xs font-semibold text-[#434655] mb-1 font-label-md">Tình trạng xe</div>
-              <div className="text-xl font-bold text-[#004ac6] font-headline-md">Tốt</div>
-              <div className="text-[10px] font-bold text-[#434655]/70 mt-3.5 uppercase tracking-wide font-label-md">Bảo dưỡng: {serviceDays} ngày</div>
             </div>
           </section>
         </div>

@@ -167,5 +167,323 @@ namespace BACKEND.Controllers
                 return BadRequest(new { Message = $"Error seeding data: {ex.Message}" });
             }
         }
+
+        [HttpPost("driver-role")]
+        public async Task<IActionResult> SeedDriverRoleAndUser()
+        {
+            try
+            {
+                // 1. Ensure DRIVER role
+                var driverRole = await _context.Roles.FirstOrDefaultAsync(r => r.RoleCode == "DRIVER");
+                if (driverRole == null)
+                {
+                    driverRole = new Role
+                    {
+                        RoleCode = "DRIVER",
+                        RoleName = "Driver",
+                        Description = "Tài xế nhận đơn đi lấy hàng và vận chuyển",
+                        IsActive = true
+                    };
+                    _context.Roles.Add(driverRole);
+                    await _context.SaveChangesAsync();
+                }
+
+                // 2. Ensure demo driver user
+                var driverUser = await _context.Users.FirstOrDefaultAsync(u => u.Username == "driver1");
+                if (driverUser == null)
+                {
+                    driverUser = new User
+                    {
+                        Username = "driver1",
+                        PasswordHash = BCrypt.Net.BCrypt.HashPassword("Driver123!"),
+                        FullName = "Trần Văn A (Driver)",
+                        Email = "driver1@smartlog.vn",
+                        Phone = "0901234567",
+                        RoleId = driverRole.RoleId,
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow
+                    };
+                    _context.Users.Add(driverUser);
+                    await _context.SaveChangesAsync();
+                }
+
+                // 3. Ensure Driver profile
+                var driverProfile = await _context.Drivers.FirstOrDefaultAsync(d => d.UserId == driverUser.UserId);
+                if (driverProfile == null)
+                {
+                    driverProfile = new Driver
+                    {
+                        DriverCode = "DRV-51F123",
+                        FullName = "Trần Văn A",
+                        Phone = "0901234567",
+                        Email = "driver1@smartlog.vn",
+                        LicenseNo = "B2-998877",
+                        LicenseExpiry = DateOnly.FromDateTime(DateTime.UtcNow.AddYears(2)),
+                        IsActive = true,
+                        IsBlacklisted = false,
+                        UserId = driverUser.UserId,
+                        CreatedAt = DateTime.UtcNow
+                    };
+                    _context.Drivers.Add(driverProfile);
+                    await _context.SaveChangesAsync();
+                }
+
+                // 4. Ensure vehicle assigned
+                var vehicle = await _context.Vehicles.FirstOrDefaultAsync(v => v.TruckPlate == "51F-123.45");
+                if (vehicle == null)
+                {
+                    vehicle = new Vehicle
+                    {
+                        TruckPlate = "51F-123.45",
+                        VehicleType = "TRUCK_2T",
+                        OwnerName = "SmartLog Fleet",
+                        TrailerPlate = "300 Series",
+                        MaxWeightTon = 2.0m,
+                        IsInternal = true,
+                        Status = "ACTIVE",
+                        DefaultDriverId = driverProfile.DriverId,
+                        InspectionExpiry = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(10)),
+                        CreatedAt = DateTime.UtcNow
+                    };
+                    _context.Vehicles.Add(vehicle);
+                    await _context.SaveChangesAsync();
+                }
+                else
+                {
+                // 5. Ensure real ServiceOrders assigned to this driver
+                var customer = await _context.Customers.FirstOrDefaultAsync();
+                if (customer != null)
+                {
+                    var order1 = await _context.ServiceOrders.FirstOrDefaultAsync(o => o.OrderCode == "SO20260728001");
+                    if (order1 == null)
+                    {
+                        order1 = new ServiceOrder
+                        {
+                            OrderCode = "SO20260728001",
+                            CustomerId = customer.CustomerId,
+                            ServiceType = "TRANSPORT",
+                            PickupAddress = "123 Nguyễn Trãi, Phường Bến Nghé, Quận 1, TP.HCM",
+                            DeliveryAddress = "Kho Tổng SmartLog, KCN Tân Bình, TP.HCM",
+                            TotalWeightKg = 500,
+                            TotalCbm = 2.5m,
+                            TotalPallets = 3,
+                            Priority = "HIGH",
+                            Status = "EN_ROUTE_PICKUP",
+                            AssignedDriverId = driverProfile.DriverId,
+                            AssignedVehicleId = vehicle.VehicleId,
+                            PickupScheduledAt = DateTime.UtcNow.AddHours(1),
+                            CreatedAt = DateTime.UtcNow
+                        };
+                        _context.ServiceOrders.Add(order1);
+                        await _context.SaveChangesAsync();
+
+                        // Add OrderLines for order1
+                        var sku1 = await _context.Skus.FirstOrDefaultAsync();
+                        _context.OrderLines.Add(new OrderLine
+                        {
+                            OrderId = order1.OrderId,
+                            Skuid = sku1?.Skuid ?? 1,
+                            Quantity = 2,
+                            WeightKg = 300,
+                            ProductDesc = "Hàng đóng thùng carton, cần giữ khô ráo"
+                        });
+                        await _context.SaveChangesAsync();
+                    }
+
+                    var order2 = await _context.ServiceOrders.FirstOrDefaultAsync(o => o.OrderCode == "SO20260728002");
+                    if (order2 == null)
+                    {
+                        order2 = new ServiceOrder
+                        {
+                            OrderCode = "SO20260728002",
+                            CustomerId = customer.CustomerId,
+                            ServiceType = "TRANSPORT",
+                            PickupAddress = "456 Lê Văn Sỹ, Phường 13, Quận 3, TP.HCM",
+                            DeliveryAddress = "Kho Tổng SmartLog, KCN Tân Bình, TP.HCM",
+                            TotalWeightKg = 250,
+                            TotalCbm = 1.2m,
+                            TotalPallets = 1,
+                            Priority = "STANDARD",
+                            Status = "DISPATCHED",
+                            AssignedDriverId = driverProfile.DriverId,
+                            AssignedVehicleId = vehicle.VehicleId,
+                            PickupScheduledAt = DateTime.UtcNow.AddHours(3),
+                            CreatedAt = DateTime.UtcNow
+                        };
+                        _context.ServiceOrders.Add(order2);
+                        await _context.SaveChangesAsync();
+
+                        var sku2 = await _context.Skus.Skip(1).FirstOrDefaultAsync() ?? await _context.Skus.FirstOrDefaultAsync();
+                        _context.OrderLines.Add(new OrderLine
+                        {
+                            OrderId = order2.OrderId,
+                            Skuid = sku2?.Skuid ?? 1,
+                            Quantity = 5,
+                            WeightKg = 250,
+                            ProductDesc = "Hàng linh kiện điện tử - dễ vỡ"
+                        });
+                        await _context.SaveChangesAsync();
+                    }
+
+                    // 6. Ensure real SlotBooking for today
+                    var warehouse = await _context.Warehouses.FirstOrDefaultAsync();
+                    var dock = await _context.Docks.FirstOrDefaultAsync();
+                    var today = DateOnly.FromDateTime(DateTime.UtcNow);
+                    var booking = await _context.SlotBookings.FirstOrDefaultAsync(b => b.DriverId == driverProfile.DriverId && b.ScheduledDate == today);
+                    if (booking == null && warehouse != null)
+                    {
+                        booking = new SlotBooking
+                        {
+                            BookingCode = "SLOT-WH1-482931",
+                            WarehouseId = warehouse.WarehouseId,
+                            DockId = dock?.DockId,
+                            DriverId = driverProfile.DriverId,
+                            VehicleId = vehicle.VehicleId,
+                            OrderId = order1.OrderId,
+                            ScheduledDate = today,
+                            ScheduledStart = new TimeOnly(14, 0),
+                            ScheduledEnd = new TimeOnly(16, 0),
+                            BookingType = "INBOUND",
+                            Status = "CONFIRMED",
+                            CreatedAt = DateTime.UtcNow
+                        };
+                        _context.SlotBookings.Add(booking);
+                        await _context.SaveChangesAsync();
+                    }
+                }
+                }
+
+                return Ok(new
+                {
+                    Message = "DRIVER role, demo account, real orders and booking seeded successfully",
+                    Username = "driver1",
+                    Password = "Driver123!",
+                    Role = "DRIVER",
+                    DriverCode = driverProfile.DriverCode,
+                    AssignedVehicle = vehicle.TruckPlate,
+                    SeededOrdersCount = 2
+                });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { Message = $"Error seeding driver role: {ex.Message}" });
+            }
+        }
+
+        [HttpPost("all-demo-users")]
+        public async Task<IActionResult> SeedAllDemoUsers()
+        {
+            try
+            {
+                // Ensure Roles exist
+                var roleNames = new[] { "ADMIN", "DISPATCHER", "WAREHOUSE", "USER", "DRIVER" };
+                foreach (var rName in roleNames)
+                {
+                    if (!await _context.Roles.AnyAsync(r => r.RoleCode == rName))
+                    {
+                        _context.Roles.Add(new Role
+                        {
+                            RoleCode = rName,
+                            RoleName = rName,
+                            Description = $"Role {rName}",
+                            IsActive = true
+                        });
+                    }
+                }
+                await _context.SaveChangesAsync();
+
+                var adminRole = await _context.Roles.FirstAsync(r => r.RoleCode == "ADMIN");
+                var dispatcherRole = await _context.Roles.FirstAsync(r => r.RoleCode == "DISPATCHER");
+                var warehouseRole = await _context.Roles.FirstAsync(r => r.RoleCode == "WAREHOUSE");
+                var userRole = await _context.Roles.FirstAsync(r => r.RoleCode == "USER");
+                var driverRole = await _context.Roles.FirstAsync(r => r.RoleCode == "DRIVER");
+
+                // 1. Admin
+                if (!await _context.Users.AnyAsync(u => u.Username == "admin"))
+                {
+                    _context.Users.Add(new User
+                    {
+                        Username = "admin",
+                        PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin@123"),
+                        FullName = "Quản trị hệ thống (Admin)",
+                        Email = "admin@smartlog.vn",
+                        Phone = "0900000001",
+                        RoleId = adminRole.RoleId,
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow
+                    });
+                }
+
+                // 2. Dispatcher
+                if (!await _context.Users.AnyAsync(u => u.Username == "dispatcher"))
+                {
+                    _context.Users.Add(new User
+                    {
+                        Username = "dispatcher",
+                        PasswordHash = BCrypt.Net.BCrypt.HashPassword("Dispatcher123!"),
+                        FullName = "Điều phối viên (Dispatcher)",
+                        Email = "dispatcher@smartlog.vn",
+                        Phone = "0900000002",
+                        RoleId = dispatcherRole.RoleId,
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow
+                    });
+                }
+
+                // 3. Warehouse Staff
+                if (!await _context.Users.AnyAsync(u => u.Username == "warehouse1"))
+                {
+                    _context.Users.Add(new User
+                    {
+                        Username = "warehouse1",
+                        PasswordHash = BCrypt.Net.BCrypt.HashPassword("Warehouse123!"),
+                        FullName = "Thủ kho (Warehouse Staff)",
+                        Email = "warehouse1@smartlog.vn",
+                        Phone = "0900000003",
+                        RoleId = warehouseRole.RoleId,
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow
+                    });
+                }
+
+                // 4. User / Customer
+                if (!await _context.Users.AnyAsync(u => u.Username == "user1"))
+                {
+                    _context.Users.Add(new User
+                    {
+                        Username = "user1",
+                        PasswordHash = BCrypt.Net.BCrypt.HashPassword("User123!"),
+                        FullName = "Khách hàng Doanh nghiệp (User)",
+                        Email = "user1@customer.vn",
+                        Phone = "0900000004",
+                        RoleId = userRole.RoleId,
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow
+                    });
+                }
+
+                // 5. Driver (Also ensure Driver Role seeding)
+                await SeedDriverRoleAndUser();
+
+                await _context.SaveChangesAsync();
+
+                return Ok(new
+                {
+                    Message = "All demo accounts created / verified successfully",
+                    Accounts = new[]
+                    {
+                        new { Role = "ADMIN", Username = "admin", Password = "Admin@123" },
+                        new { Role = "DISPATCHER", Username = "dispatcher", Password = "Dispatcher123!" },
+                        new { Role = "WAREHOUSE", Username = "warehouse1", Password = "Warehouse123!" },
+                        new { Role = "USER", Username = "user1", Password = "User123!" },
+                        new { Role = "DRIVER", Username = "driver1", Password = "Driver123!" }
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { Message = $"Error seeding demo users: {ex.Message}" });
+            }
+        }
     }
 }

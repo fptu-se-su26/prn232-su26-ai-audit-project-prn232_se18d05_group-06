@@ -7,6 +7,7 @@ import api from '@/lib/api';
 import { DashboardTab } from '../components/tabs/DashboardTab';
 import { OrdersTab } from '../components/tabs/OrdersTab';
 import { AssignDispatcherTab } from '../components/tabs/AssignDispatcherTab';
+import { PickupAssignmentTab } from '../components/tabs/PickupAssignmentTab';
 import { LiveTrackingTab } from '../components/tabs/LiveTrackingTab';
 import { DispatchersTab } from '../components/tabs/DispatchersTab';
 import { VehiclesTab } from '../components/tabs/VehiclesTab';
@@ -42,22 +43,46 @@ const INITIAL_STATS: KPIStats = {
 
 // 2. Interfaces for Assign Driver tab
 interface AssignOrder {
+  orderId: number;
   id: string;
   priority: 'HIGH PRIORITY' | 'STANDARD';
   weight: string;
   route: string;
+  pickupAddress: string;
+  pickupLat?: number | null;
+  pickupLng?: number | null;
+  orderItems: AssignOrderItem[];
+}
+
+interface AssignOrderItem {
+  lineId: number;
+  skuCode: string;
+  productName: string;
+  quantity: number;
+  unit?: string;
+  weightKg?: number;
+  note?: string;
 }
 
 interface AssignDriver {
+  driverId: number;
   name: string;
   avatar: string;
   rating: number;
   distance: string;
   recommended: boolean;
-  id: number;
+  activePickups: {
+    orderCode: string;
+    pickupAddress: string;
+    pickupLat?: number | null;
+    pickupLng?: number | null;
+    status: string;
+  }[];
 }
 
 interface AssignVehicle {
+  vehicleId: number;
+  defaultDriverId?: number | null;
   id: string;
   type: string;
   capacity: string;
@@ -65,6 +90,17 @@ interface AssignVehicle {
   fuelValue: number;
   status: 'READY' | 'MAINTENANCE';
 }
+
+const DOCK_ORDERS = [
+  { id: 'ORD-8992A', priority: 'HIGH PRIORITY' as const, weight: '2.4 Tấn • Đóng pallet', route: 'Trung tâm phân phối → Cảng biển' },
+  { id: 'ORD-9014B', priority: 'STANDARD' as const, weight: '1.8 Tấn • Hàng dễ vỡ', route: 'Kho 4 → Trạm trung tâm' },
+];
+const DOCK_DRIVERS = [
+  { name: 'Marcus T.', avatar: 'https://ui-avatars.com/api/?name=Marcus+T', rating: 4.9, distance: 'Đang rảnh', recommended: true },
+];
+const DOCK_VEHICLES = [
+  { id: 'V-402', type: 'Box Truck', capacity: 'Tối đa 3.5 tấn', fuel: '85% EV', fuelValue: 85, status: 'READY' as const },
+];
 
 export const DispatcherDashboard = ({ defaultTab }: { defaultTab?: string }) => {
   const [activeTab, setActiveTab] = useState(defaultTab || 'Dashboard');
@@ -163,13 +199,93 @@ export const DispatcherDashboard = ({ defaultTab }: { defaultTab?: string }) => 
     fetchRealData();
   }, []);
 
+  // --- Assign Driver Matrix States ---
   const [unassignedOrders, setUnassignedOrders] = useState<AssignOrder[]>([]);
-  const [assignDrivers, setAssignDrivers] = useState<AssignDriver[]>([]);
-  const [assignVehicles, setAssignVehicles] = useState<AssignVehicle[]>([]);
-  const [selectedAssignOrder, setSelectedAssignOrder] = useState<AssignOrder | null>(null); 
-  const [selectedAssignDriver, setSelectedAssignDriver] = useState<AssignDriver | null>(null); 
-  const [selectedAssignVehicle, setSelectedAssignVehicle] = useState<AssignVehicle | null>(null); 
+  const [availableAssignDrivers, setAvailableAssignDrivers] = useState<AssignDriver[]>([]);
+  const [availableAssignVehicles, setAvailableAssignVehicles] = useState<AssignVehicle[]>([]);
+  const [selectedAssignOrder, setSelectedAssignOrder] = useState<AssignOrder | null>(null);
+  const [selectedAssignDriver, setSelectedAssignDriver] = useState<AssignDriver | null>(null);
+  const [selectedAssignVehicle, setSelectedAssignVehicle] = useState<AssignVehicle | null>(null);
+  const [isAssigning, setIsAssigning] = useState(false);
   const [assignFilter, setAssignFilter] = useState<'ALL' | 'HIGH' | 'STANDARD'>('ALL');
+  const [dockOrders, setDockOrders] = useState(DOCK_ORDERS);
+  const [dockOrder, setDockOrder] = useState<(typeof DOCK_ORDERS)[number] | null>(DOCK_ORDERS[0]);
+  const [dockDriver, setDockDriver] = useState<(typeof DOCK_DRIVERS)[number] | null>(DOCK_DRIVERS[0]);
+  const [dockVehicle, setDockVehicle] = useState<{ id: string; type: string; capacity: string; fuel: string; fuelValue: number; status: 'READY' | 'MAINTENANCE' } | null>(DOCK_VEHICLES[0]);
+
+  const loadAssignmentData = async () => {
+    try {
+      const [orderRes, driverRes, vehicleRes] = await Promise.all([
+        api.get('/dispatcher/orders'),
+        api.get('/drivers'),
+        api.get('/dispatcher/vehicles'),
+      ]);
+      const allOrders = orderRes.data || [];
+      setUnassignedOrders(allOrders
+        .filter((order: any) => order.status === 'CONFIRMED' && !order.assignedDriverId && !order.assignedVehicleId)
+        .map((order: any) => ({
+          orderId: order.orderId,
+          id: order.orderCode,
+          priority: order.priority === 'HIGH' ? 'HIGH PRIORITY' : 'STANDARD',
+          weight: `${order.totalWeightKg || 0} kg${order.totalPallets ? ` • ${order.totalPallets} pallet` : ''}`,
+          route: `${order.pickupAddress || 'Điểm lấy hàng'} → ${order.deliveryAddress || 'Kho nhận'}`,
+          pickupAddress: order.pickupAddress || 'Điểm lấy hàng',
+          pickupLat: order.pickupLat,
+          pickupLng: order.pickupLng,
+          orderItems: order.orderItems || [],
+        })));
+      setAvailableAssignDrivers((driverRes.data || [])
+        .filter((driver: any) => driver.isActive && !driver.isBlacklisted)
+        .map((driver: any, index: number) => ({
+          driverId: driver.driverId,
+          name: driver.fullName,
+          avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(driver.fullName)}&background=0f3554&color=fff`,
+          rating: 5,
+          distance: 'Đang trực tuyến',
+          recommended: index === 0,
+          activePickups: allOrders
+            .filter((order: any) =>
+              order.assignedDriverId === driver.driverId &&
+              ['DISPATCHED', 'EN_ROUTE_PICKUP'].includes(order.status) &&
+              !order.pickupConfirmed
+            )
+            .map((order: any) => ({
+              orderCode: order.orderCode,
+              pickupAddress: order.pickupAddress || 'Điểm lấy hàng',
+              pickupLat: order.pickupLat,
+              pickupLng: order.pickupLng,
+              status: order.status,
+            })),
+        })));
+      setAvailableAssignVehicles((vehicleRes.data || [])
+        .filter((vehicle: any) => vehicle.isActive && !vehicle.isBlacklisted && ['ACTIVE', 'AVAILABLE'].includes(vehicle.status))
+        .map((vehicle: any) => ({
+          vehicleId: vehicle.vehicleId,
+          defaultDriverId: vehicle.defaultDriverId,
+          id: vehicle.truckPlate,
+          type: vehicle.vehicleType,
+          capacity: `Tối đa ${vehicle.maxWeightTon || 0} tấn`,
+          fuel: 'Sẵn sàng',
+          fuelValue: 100,
+          status: 'READY',
+        })));
+    } catch (error) {
+      console.error('Failed to load assignment data:', error);
+      setToastMessage('Không thể tải đơn đã thanh toán, tài xế và xe từ hệ thống.');
+    }
+  };
+
+  useEffect(() => {
+    loadAssignmentData();
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (activeTab !== 'Route Planning') return;
+    const timer = window.setInterval(() => {
+      loadAssignmentData();
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [activeTab]);
 
   // --- AI Co-pilot Modal / Toast State ---
   const [showAiModal, setShowAiModal] = useState(false);
@@ -278,54 +394,56 @@ export const DispatcherDashboard = ({ defaultTab }: { defaultTab?: string }) => 
     const driverName = selectedAssignDriver.name;
     const vehicleId = selectedAssignVehicle.id;
 
+    setIsAssigning(true);
     try {
-      const actualOrderCode = selectedAssignOrder.id.replace('#', '');
-      await api.post(`/dispatcher/orders/${actualOrderCode}/assign`, {
-        vehicleId: parseInt(vehicleId),
-        driverId: selectedAssignDriver.id
+      await api.post(`/dispatcher/orders/${selectedAssignOrder.orderId}/assign`, {
+        driverId: selectedAssignDriver.driverId,
+        vehicleId: selectedAssignVehicle.vehicleId,
+        pickupScheduledAt: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
       });
+      setUnassignedOrders((prev) => prev.filter((o) => o.orderId !== selectedAssignOrder.orderId));
 
-      // 1. Remove dispatched order from list
-      setUnassignedOrders((prev) => prev.filter((o) => o.id !== selectedAssignOrder.id));
+    // 2. Increment stats
+    setStats((prev) => ({
+      ...prev,
+      activeDeliveries: prev.activeDeliveries + 1,
+      vehiclesOnRoute: prev.vehiclesOnRoute + 1,
+    }));
 
-      // 2. Increment stats
-      setStats((prev) => ({
-        ...prev,
-        activeDeliveries: prev.activeDeliveries + 1,
-        vehiclesOnRoute: prev.vehiclesOnRoute + 1,
-      }));
+    // 3. Record timeline event logs
+    const dispatchLog: LiveEvent = {
+      id: `evt-dispatch-${Date.now()}`,
+      title: `Đã thực hiện điều phối: ${orderId}`,
+      timestamp: 'Vừa xong',
+      type: 'success',
+      description: `Tài xế ${driverName} đã được phân công lái xe ${vehicleId} cho lộ trình ${selectedAssignOrder.route}.`,
+    };
+    setEvents((prev) => [dispatchLog, ...prev]);
 
-      // 3. Record timeline event logs
-      const dispatchLog: LiveEvent = {
-        id: `evt-dispatch-${Date.now()}`,
-        title: `Đã thực hiện điều phối: ${selectedAssignOrder.id}`,
-        timestamp: 'Vừa xong',
-        type: 'success',
-        description: `Tài xế ${driverName} đã được phân công lái xe ${vehicleId} cho lộ trình ${selectedAssignOrder.route}.`,
-      };
-      setEvents((prev) => [dispatchLog, ...prev]);
+    // 4. Update orders database (adding the newly assigned dispatch order)
+    const newActiveOrder: Order = {
+      id: `#${orderId}`,
+      eta: '40m',
+      driverName: driverName,
+      vehicle: selectedAssignVehicle.type,
+      driverAvatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
+      status: 'transit',
+      location: selectedAssignOrder.route.split('→')[0].trim(),
+      coordinates: { x: 50, y: 50 },
+    };
+    setOrders((prev) => [...prev, newActiveOrder]);
 
-      // 4. Update orders database (adding the newly assigned dispatch order)
-      const newActiveOrder: Order = {
-        id: `#ORD-${actualOrderCode.replace('ORD-', '')}`,
-        eta: '40m',
-        driverName: driverName,
-        vehicle: selectedAssignVehicle.type,
-        driverAvatar: selectedAssignDriver.avatar || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
-        status: 'transit',
-        location: selectedAssignOrder.route.split('→')[0].trim(),
-        coordinates: { x: 50, y: 50 },
-      };
-      setOrders((prev) => [newActiveOrder, ...prev]);
+    // 5. Toast notification
+    setToastMessage(`Điều phối thành công: Ma trận điều phối đã triển khai! ${driverName} đã xuất phát cùng ${vehicleId} cho đơn ${orderId}.`);
 
-      // 5. Toast notification
-      setToastMessage(`Điều phối thành công: Ma trận điều phối đã triển khai! ${driverName} đã xuất phát cùng ${vehicleId} cho đơn ${selectedAssignOrder.id}.`);
-
-      // Reset selection
+    // Reset selection
       setSelectedAssignOrder(null);
-    } catch (err) {
-      console.error(err);
-      setToastMessage('Lỗi hệ thống: Không thể ghi nhận điều phối vào cơ sở dữ liệu.');
+      setSelectedAssignDriver(null);
+      setSelectedAssignVehicle(null);
+    } catch (error: any) {
+      setToastMessage(error?.response?.data?.message || 'Phân công thất bại. Vui lòng kiểm tra lại đơn, tài xế và xe.');
+    } finally {
+      setIsAssigning(false);
     }
   };
 
@@ -337,9 +455,19 @@ export const DispatcherDashboard = ({ defaultTab }: { defaultTab?: string }) => 
     }
     // Automatically match
     setSelectedAssignOrder(unassignedOrders[0]);
-    if (assignDrivers.length > 0) setSelectedAssignDriver(assignDrivers[0]);
-    if (assignVehicles.length > 0) setSelectedAssignVehicle(assignVehicles[0]);
-    setToastMessage('Tối ưu hóa Ma trận AI: Đã tìm thấy cặp ghép hoàn hảo. Sẵn sàng thực hiện.');
+    setSelectedAssignDriver(availableAssignDrivers[0] || null);
+    setSelectedAssignVehicle(availableAssignVehicles[0] || null);
+    setToastMessage('Tối ưu hóa Ma trận AI: Đã tìm thấy cặp ghép hoàn hảo (Marcus T. ↔ V-402 ↔ ORD-8992A). Sẵn sàng thực hiện.');
+  };
+
+  const handleDockDispatch = () => {
+    if (!dockOrder || !dockDriver || !dockVehicle) {
+      setToastMessage('Vui lòng chọn đủ đơn, tài xế và xe để điều phối Dock.');
+      return;
+    }
+    setDockOrders(prev => prev.filter(order => order.id !== dockOrder.id));
+    setToastMessage(`Đã điều phối Dock: ${dockDriver.name} • ${dockVehicle.id} • ${dockOrder.id}`);
+    setDockOrder(null);
   };
 
   // Filters mapping - Command room
@@ -407,25 +535,43 @@ export const DispatcherDashboard = ({ defaultTab }: { defaultTab?: string }) => 
         <SlotBooking isTab={true} onBack={() => setActiveTab('Dashboard')} />
       )}
 
+      {activeTab === 'Route Planning' && (
+        <PickupAssignmentTab
+          orders={unassignedOrders}
+          drivers={availableAssignDrivers}
+          vehicles={availableAssignVehicles}
+          selectedOrder={selectedAssignOrder}
+          selectedDriver={selectedAssignDriver}
+          selectedVehicle={selectedAssignVehicle}
+          setSelectedOrder={setSelectedAssignOrder}
+          setSelectedDriver={setSelectedAssignDriver}
+          setSelectedVehicle={setSelectedAssignVehicle}
+          onAssign={handleExecuteDispatch}
+          loading={isAssigning}
+        />
+      )}
+
       {/* =========================================================================
           VIEW C: Assign Driver View (Tách thành AssignDriverTab)
           ========================================================================= */}
       {activeTab === 'Assign Driver' && (
         <AssignDispatcherTab
           searchQuery={searchQuery}
-          unassignedOrders={unassignedOrders}
-          assignDrivers={assignDrivers}
-          assignVehicles={assignVehicles}
-          selectedAssignOrder={selectedAssignOrder}
-          setSelectedAssignOrder={setSelectedAssignOrder}
-          selectedAssignDriver={selectedAssignDriver}
-          setSelectedAssignDriver={setSelectedAssignDriver}
-          selectedAssignVehicle={selectedAssignVehicle}
-          setSelectedAssignVehicle={setSelectedAssignVehicle}
+          unassignedOrders={dockOrders}
+          selectedAssignOrder={dockOrder}
+          setSelectedAssignOrder={setDockOrder}
+          selectedAssignDriver={dockDriver}
+          setSelectedAssignDriver={setDockDriver}
+          selectedAssignVehicle={dockVehicle}
+          setSelectedAssignVehicle={setDockVehicle}
           assignFilter={assignFilter}
           setAssignFilter={setAssignFilter}
-          handleExecuteDispatch={handleExecuteDispatch}
-          handleAiAutoMatch={handleAiAutoMatch}
+          handleExecuteDispatch={handleDockDispatch}
+          handleAiAutoMatch={() => {
+            setDockOrder(dockOrders[0] || null);
+            setDockDriver(DOCK_DRIVERS[0]);
+            setDockVehicle(DOCK_VEHICLES[0]);
+          }}
         />
       )}
 
@@ -507,7 +653,7 @@ export const DispatcherDashboard = ({ defaultTab }: { defaultTab?: string }) => 
       {/* =========================================================================
           VIEW F: Placeholder views for non-integrated modules
           ========================================================================= */}
-      {activeTab !== 'Dashboard' && activeTab !== 'Orders' && activeTab !== 'SlotBooking' && activeTab !== 'Assign Driver' && activeTab !== 'Live Tracking' && activeTab !== 'Drivers' && activeTab !== 'Vehicles' && activeTab !== 'Fleet Monitoring' && activeTab !== 'Alerts Center' && activeTab !== 'Flow Optimization' && activeTab !== 'Reports' && activeTab !== 'Delivery Analytics' && activeTab !== 'Vehicle Tracking' && (
+      {activeTab !== 'Dashboard' && activeTab !== 'Orders' && activeTab !== 'SlotBooking' && activeTab !== 'Route Planning' && activeTab !== 'Assign Driver' && activeTab !== 'Live Tracking' && activeTab !== 'Drivers' && activeTab !== 'Vehicles' && activeTab !== 'Fleet Monitoring' && activeTab !== 'Alerts Center' && activeTab !== 'Flow Optimization' && activeTab !== 'Reports' && activeTab !== 'Delivery Analytics' && activeTab !== 'Vehicle Tracking' && (
         <div className="flex-1 glass-panel rounded-lg flex flex-col items-center justify-center text-center p-8 select-none relative z-10">
           <span className="material-symbols-outlined text-[64px] text-primary animate-pulse mb-4">
             construction
@@ -612,21 +758,22 @@ export const DispatcherDashboard = ({ defaultTab }: { defaultTab?: string }) => 
 
       {/* Floating Ops notification toast banner */}
       {toastMessage && (
-        <div className="fixed bottom-4 right-4 z-50 max-w-sm glass-panel rounded-lg shadow-[0_4px_25px_rgba(0,0,0,0.5)] border-l-4 border-secondary p-3.5 flex items-start gap-3 select-none animate-slide-up pointer-events-auto">
-          <span className="material-symbols-outlined text-[20px] text-secondary mt-0.5 animate-pulse">
+        <div className="fixed right-5 top-20 z-[70] flex w-[calc(100%-2.5rem)] max-w-md items-start gap-3 rounded-xl border border-cyan-200 border-l-4 border-l-cyan-600 bg-white p-4 text-slate-900 shadow-[0_16px_45px_rgba(15,23,42,0.22)] select-none animate-slide-up pointer-events-auto">
+          <span className="material-symbols-outlined mt-0.5 text-[22px] text-cyan-700">
             info
           </span>
           <div className="flex-1 text-left">
-            <p className="text-[12px] font-bold text-on-surface uppercase tracking-wider mb-0.5">
-              Cập nhật Trung tâm Điều khiển
+            <p className="mb-1 text-[12px] font-black uppercase tracking-wider text-slate-900">
+              Cập nhật điều phối
             </p>
-            <p className="text-[11px] text-on-surface-variant leading-tight">{toastMessage}</p>
+            <p className="text-[13px] font-semibold leading-snug text-slate-600">{toastMessage}</p>
           </div>
           <button
             onClick={() => setToastMessage(null)}
-            className="text-on-surface-variant hover:text-error transition-colors shrink-0"
+            aria-label="Đóng thông báo"
+            className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-rose-600"
           >
-            <span className="material-symbols-outlined text-[16px]">close</span>
+            <span className="material-symbols-outlined text-[18px]">close</span>
           </button>
         </div>
       )}

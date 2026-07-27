@@ -1,190 +1,192 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using BACKEND.DTOs;
 using BACKEND.Models;
 using BACKEND.Services;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Linq;
-using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 
 namespace BACKEND.Controllers
 {
-    [Route("api/dispatcher/orders")]
     [ApiController]
-    [Authorize(Roles = "ADMIN,DISPATCHER")]
+    [Route("api/dispatcher/orders")]
     public class DispatcherOrdersController : ControllerBase
     {
         private readonly SmartLogAiContext _context;
         private readonly IEmailService _emailService;
+        private readonly ILogger<DispatcherOrdersController> _logger;
 
-        public DispatcherOrdersController(SmartLogAiContext context, IEmailService emailService)
+        public DispatcherOrdersController(
+            SmartLogAiContext context,
+            IEmailService emailService,
+            ILogger<DispatcherOrdersController> logger)
         {
             _context = context;
             _emailService = emailService;
+            _logger = logger;
         }
 
-        [HttpPost("{orderCode}/assign")]
-        public async Task<IActionResult> AssignOrderVehicle(string orderCode, [FromBody] AssignOrderVehicleRequestDto request)
-        {
-            if (!ModelState.IsValid)
-            {
-                return BadRequest(ModelState);
-            }
-
-            var order = await _context.ServiceOrders
-                .Include(o => o.OrderLines)
-                .ThenInclude(l => l.Sku)
-                .FirstOrDefaultAsync(o => o.OrderCode == orderCode || o.OrderCode == "ORD-" + orderCode);
-
-            if (order == null)
-            {
-                return NotFound(new { message = "Order not found." });
-            }
-
-            if (order.Status != "PENDING" && order.Status != "DRAFT")
-            {
-                // Only allow assignment on valid statuses
-                // But let's be flexible and just update it if they need to change it
-            }
-
-            var vehicle = await _context.Vehicles.FindAsync(request.VehicleId);
-            if (vehicle == null)
-            {
-                return BadRequest(new { message = "Vehicle not found." });
-            }
-
-            var driver = await _context.Drivers.FindAsync(request.DriverId);
-            if (driver == null)
-            {
-                return BadRequest(new { message = "Driver not found." });
-            }
-
-            if (vehicle.IsBlacklisted == true || driver.IsBlacklisted == true)
-            {
-                return BadRequest(new { message = "Cannot assign blacklisted vehicle or driver." });
-            }
-
-            // Update order
-            order.AssignedVehicleId = vehicle.VehicleId;
-            order.AssignedDriverId = driver.DriverId;
-            order.Status = "ASSIGNED";
-
-            await _context.SaveChangesAsync();
-
-            // Send notification to driver if email is available
-            // Note: Since driver model might not have email directly in this system, 
-            // we will use a mock email based on phone or a default one if phone is null.
-            string driverEmail = "driver.test@smartlog.vn"; 
-
-            // Calculate totals
-            var cargoType = "NORMAL";
-            if (order.OrderLines.Any(l => l.Sku?.IsHazmat == true)) cargoType = "HAZMAT";
-            else if (order.OrderLines.Any(l => l.Sku?.StorageTemp == "COLD")) cargoType = "COLD";
-            else if (order.OrderLines.Any(l => l.Sku?.IsFragile == true)) cargoType = "FRAGILE";
-
-            decimal? totalWeight = order.TotalWeightKg;
-            int? totalPallets = order.TotalPallets;
-
-            if (order.ServiceType?.Contains("OUTBOUND", System.StringComparison.OrdinalIgnoreCase) == true)
-            {
-                await _emailService.SendPickupAssignmentEmailAsync(
-                    driverEmail,
-                    order.OrderCode,
-                    order.PickupAddress ?? "Kho Tổng SmartLog AI",
-                    cargoType,
-                    totalWeight,
-                    totalPallets
-                );
-            }
-
-            return Ok(new
-            {
-                message = "Order assigned successfully.",
-                orderId = order.OrderId,
-                assignedVehicleId = vehicle.VehicleId,
-                assignedDriverId = driver.DriverId,
-                status = order.Status
-            });
-        }
-
+        /// <summary>Lấy danh sách đơn hàng đã thanh toán (CONFIRMED/SCHEDULED/DISPATCHED) để Dispatcher quản lý</summary>
         [HttpGet]
-        public async Task<ActionResult<List<DispatcherOrderDto>>> GetDispatcherOrders([FromQuery] string? status)
+        public async Task<IActionResult> GetOrdersForDispatcher([FromQuery] string? status)
         {
             var query = _context.ServiceOrders
                 .Include(o => o.Customer)
-                .Include(o => o.AssignedDriver)
                 .Include(o => o.AssignedVehicle)
-                .AsQueryable();
+                .Include(o => o.AssignedDriver)
+                    .ThenInclude(d => d.User)
+                .Include(o => o.OrderLines).ThenInclude(l => l.Sku)
+                .Include(o => o.PickupConfirmation)
+                .AsNoTracking();
 
-            if (!string.IsNullOrEmpty(status))
+            if (!string.IsNullOrWhiteSpace(status))
             {
-                if (status.Equals("unassigned", System.StringComparison.OrdinalIgnoreCase))
-                {
-                    query = query.Where(o => (o.Status == "PENDING" || o.Status == "DRAFT") && o.AssignedVehicleId == null);
-                }
-                else if (status.Equals("active", System.StringComparison.OrdinalIgnoreCase))
-                {
-                    query = query.Where(o => o.Status == "ASSIGNED" || o.Status == "TRANSIT" || o.Status == "DELAYED" || o.Status == "DELIVERED");
-                }
-                else
-                {
-                    query = query.Where(o => o.Status == status.ToUpper());
-                }
+                query = query.Where(o => o.Status == status.Trim().ToUpper());
             }
 
             var orders = await query
                 .OrderByDescending(o => o.CreatedAt)
-                .Take(100)
-                .Select(o => new DispatcherOrderDto
+                .Select(o => new
                 {
-                    Id = "#" + o.OrderCode,
-                    Customer = o.Customer != null ? (o.Customer.CompanyName ?? "") : "Unknown",
-                    Destination = o.DeliveryAddress ?? "Unknown",
-                    DriverName = o.AssignedDriver != null ? (o.AssignedDriver.FullName ?? "Unassigned") : "Unassigned",
-                    Vehicle = o.AssignedVehicle != null ? (o.AssignedVehicle.TruckPlate ?? "Unassigned") : "Unassigned",
-                    DriverAvatar = o.AssignedDriver != null ? "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80" : "", 
-                    Eta = o.Status == "DELIVERED" ? "Đã giao" : (o.Status == "DELAYED" ? "Trễ hạn" : "45m"),
-                    Status = o.Status == "ASSIGNED" ? "approaching" : (o.Status == "TRANSIT" ? "transit" : (o.Status == "DELAYED" ? "delayed" : (o.Status == "DELIVERED" ? "delivered" : "pending"))),
-                    Priority = o.ServiceType == "EXPRESS" ? "HIGH PRIORITY" : "STANDARD",
-                    Location = o.Status == "DELIVERED" ? "Đã đến điểm đích" : (o.Status == "PENDING" ? "Chờ điều phối" : "Đang di chuyển..."),
-                    Coordinates = new CoordinatesDto { X = 50, Y = 50 },
-                    BookingDate = o.CreatedAt,
-                    DelayReason = o.Status == "DELAYED" ? "Kẹt xe hoặc Sự cố" : null
+                    o.OrderId,
+                    o.OrderCode,
+                    CustomerName = o.Customer.CompanyName ?? o.Customer.ContactName,
+                    o.ServiceType,
+                    o.PickupAddress,
+                    o.PickupLat,
+                    o.PickupLng,
+                    o.DeliveryAddress,
+                    o.TotalWeightKg,
+                    o.TotalCbm,
+                    o.TotalPallets,
+                    o.Status,
+                    o.Priority,
+                    o.PickupScheduledAt,
+                    AssignedVehiclePlate = o.AssignedVehicle != null ? o.AssignedVehicle.TruckPlate : null,
+                    AssignedDriverName = o.AssignedDriver != null ? o.AssignedDriver.FullName : null,
+                    AssignedDriverEmail = o.AssignedDriver != null
+                        ? (o.AssignedDriver.Email ?? o.AssignedDriver.User!.Email)
+                        : null,
+                    AssignedDriverId = o.AssignedDriverId,
+                    AssignedVehicleId = o.AssignedVehicleId,
+                    PickupConfirmed = o.PickupConfirmation != null,
+                    PickupConfirmedAt = o.PickupConfirmation != null ? o.PickupConfirmation.ConfirmedAt : (DateTime?)null,
+                    OrderItems = o.OrderLines.Select(line => new
+                    {
+                        line.LineId,
+                        SkuCode = line.Sku != null ? line.Sku.Skucode : $"SKU-{line.Skuid}",
+                        ProductName = line.Sku != null
+                            ? line.Sku.ProductName
+                            : (line.ProductDesc ?? "Hàng hóa khai báo"),
+                        line.Quantity,
+                        Unit = "Cái",
+                        line.WeightKg,
+                        Note = line.ProductDesc
+                    }).ToList(),
+                    o.CreatedAt
                 })
                 .ToListAsync();
 
             return Ok(orders);
         }
 
-        [HttpGet("events")]
-        public async Task<ActionResult<List<object>>> GetDispatcherEvents()
+        /// <summary>Dispatcher phân công xe và tài xế đi lấy hàng tại nhà customer</summary>
+        [HttpPost("{orderId:int}/assign")]
+        public async Task<ActionResult<AssignOrderResponseDto>> AssignOrder(int orderId, [FromBody] AssignOrderToDriverDto dto)
         {
-            var logs = await _context.AuditLogs
-                .Where(l => l.TableName == "ServiceOrders" || l.TableName == "Vehicles" || l.TableName == "Drivers")
-                .OrderByDescending(l => l.LoggedAt)
-                .Take(20)
-                .Select(l => new
-                {
-                    id = "evt-" + l.LogId,
-                    title = l.Action ?? "Sự kiện hệ thống",
-                    timestamp = l.LoggedAt.HasValue ? l.LoggedAt.Value.ToString("HH:mm") : "Vừa xong",
-                    type = l.Action != null && l.Action.Contains("lỗi", System.StringComparison.OrdinalIgnoreCase) ? "error" : (l.Action != null && l.Action.Contains("thành công", System.StringComparison.OrdinalIgnoreCase) ? "success" : "info"),
-                    description = l.Action
-                })
-                .ToListAsync();
+            var order = await _context.ServiceOrders
+                .Include(o => o.Customer)
+                .FirstOrDefaultAsync(o => o.OrderId == orderId);
 
-            var logsList = logs.Cast<object>().ToList();
-
-            if (!logsList.Any())
+            if (order == null)
             {
-                // Fallback to initial mock if no logs exist
-                logsList = new List<object>
+                return NotFound(new AssignOrderResponseDto
                 {
-                    new { id = "evt-mock-1", title = "Hệ thống khởi động", timestamp = "Vừa xong", type = "info", description = "Hệ thống điều phối đã sẵn sàng hoạt động." }
-                };
+                    Success = false,
+                    Message = $"ServiceOrder with ID {orderId} not found."
+                });
             }
 
-            return Ok(logsList);
+            var vehicle = await _context.Vehicles.FirstOrDefaultAsync(v => v.VehicleId == dto.VehicleId);
+            if (vehicle == null)
+            {
+                return BadRequest(new AssignOrderResponseDto
+                {
+                    Success = false,
+                    Message = $"Vehicle with ID {dto.VehicleId} not found."
+                });
+            }
+
+            var driver = await _context.Drivers.FirstOrDefaultAsync(d => d.DriverId == dto.DriverId);
+            if (driver == null)
+            {
+                return BadRequest(new AssignOrderResponseDto
+                {
+                    Success = false,
+                    Message = $"Driver with ID {dto.DriverId} not found."
+                });
+            }
+
+            if (vehicle.DefaultDriverId != driver.DriverId)
+            {
+                return BadRequest(new AssignOrderResponseDto
+                {
+                    Success = false,
+                    Message = $"Xe {vehicle.TruckPlate} không được gắn với tài xế {driver.FullName}."
+                });
+            }
+
+            order.AssignedVehicleId = dto.VehicleId;
+            order.AssignedDriverId = dto.DriverId;
+            order.PickupScheduledAt = dto.PickupScheduledAt ?? DateTime.UtcNow.AddHours(2);
+            order.Status = "DISPATCHED";
+
+            await _context.SaveChangesAsync();
+
+            // Gửi email thông báo cho tài xế nếu có email
+            var driverEmail = driver.Email ?? driver.User?.Email;
+            if (!string.IsNullOrWhiteSpace(driverEmail))
+            {
+                try
+                {
+                    var pickupTimeStr = order.PickupScheduledAt.Value.ToString("HH:mm dd/MM/yyyy");
+                    var emailBody = $@"
+                    <h2>Nhiệm vụ đi lấy hàng mới — SmartLog AI</h2>
+                    <p>Chào <b>{driver.FullName}</b>,</p>
+                    <p>Bạn đã được phân công thực hiện chuyến lấy hàng với thông tin sau:</p>
+                    <ul>
+                        <li><b>Mã đơn hàng:</b> {order.OrderCode}</li>
+                        <li><b>Khách hàng:</b> {order.Customer?.CompanyName ?? order.Customer?.ContactName}</li>
+                        <li><b>Địa chỉ lấy hàng:</b> {order.PickupAddress}</li>
+                        <li><b>Số lượng / Trọng lượng:</b> {order.TotalWeightKg} kg ({order.TotalPallets} pallet)</li>
+                        <li><b>Biển số xe:</b> {vehicle.TruckPlate}</li>
+                        <li><b>Thời gian dự kiến:</b> {pickupTimeStr}</li>
+                    </ul>
+                    <p>Vui lòng đăng nhập ứng dụng Driver để cập nhật trạng thái chuyến đi.</p>
+                    <br/><p>SmartLog AI Logistics Team</p>";
+
+                    await _emailService.SendEmailAsync(driverEmail, $"[SmartLog AI] Nhiệm vụ đi lấy hàng - Mã: {order.OrderCode}", emailBody);
+                    _logger.LogInformation("Sent assignment email for order {OrderCode} to driver {Email}", order.OrderCode, driverEmail);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to send assignment email to driver {DriverId}", driver.DriverId);
+                }
+            }
+
+            return Ok(new AssignOrderResponseDto
+            {
+                Success = true,
+                Message = $"Order {order.OrderCode} successfully assigned to driver {driver.FullName} (Vehicle {vehicle.TruckPlate}).",
+                OrderId = order.OrderId,
+                OrderCode = order.OrderCode,
+                DriverName = driver.FullName,
+                VehiclePlate = vehicle.TruckPlate ?? "N/A",
+                NewStatus = "DISPATCHED"
+            });
         }
     }
 }

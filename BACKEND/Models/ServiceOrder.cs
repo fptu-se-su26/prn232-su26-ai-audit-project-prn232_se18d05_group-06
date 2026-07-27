@@ -57,9 +57,12 @@ public partial class ServiceOrder
 
     public DateTime? DeliveredAt { get; set; }
 
+    // Assignment: xe và tài xế đi lấy hàng tại nhà customer
     public int? AssignedVehicleId { get; set; }
 
     public int? AssignedDriverId { get; set; }
+
+    public DateTime? PickupScheduledAt { get; set; }
 
     public virtual ICollection<Complaint> Complaints { get; set; } = new List<Complaint>();
 
@@ -70,6 +73,10 @@ public partial class ServiceOrder
     public virtual Driver? AssignedDriver { get; set; }
 
     public virtual Customer Customer { get; set; } = null!;
+
+    public virtual Vehicle? AssignedVehicle { get; set; }
+
+    public virtual Driver? AssignedDriver { get; set; }
 
     public virtual ICollection<Invoice> Invoices { get; set; } = new List<Invoice>();
 
@@ -90,4 +97,6 @@ public partial class ServiceOrder
     public virtual Warehouse Warehouse { get; set; } = null!;
 
     public virtual ICollection<Waybill> Waybills { get; set; } = new List<Waybill>();
+
+    public virtual PickupConfirmation? PickupConfirmation { get; set; }
 }

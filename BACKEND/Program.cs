@@ -71,6 +71,7 @@ builder.Services.AddScoped<IInboundReceivingService, InboundReceivingService>();
 builder.Services.AddScoped<IBookingService, BookingService>();
 builder.Services.AddScoped<IGateService, GateService>();
 builder.Services.AddScoped<IDriverService, DriverService>();
+builder.Services.AddScoped<IDriverSelfService, DriverSelfService>();
 builder.Services.AddScoped<IBlacklistValidationService, BlacklistValidationService>();
 builder.Services.AddScoped<IS3StorageService, S3StorageService>();
 builder.Services.AddScoped<IStockAlertService, StockAlertService>();
@@ -110,6 +111,7 @@ builder.Services.AddHostedService<DeadStockScanWorker>();
 // builder.Services.AddHostedService<StockAlertWorker>();
 // builder.Services.AddHostedService<MaintenanceAlertWorker>();
 // builder.Services.AddHostedService<OverstayAlertWorker>();
+builder.Services.AddHostedService<PayOsPaymentSyncWorker>();
 
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();

@@ -212,6 +212,39 @@ namespace BACKEND.Controllers
             _context.ServiceOrders.Add(order);
             await _context.SaveChangesAsync();
 
+            // Save individual items into OrderLines
+            if (request.Items != null && request.Items.Any())
+            {
+                var sku = await _context.Skus.FirstOrDefaultAsync();
+                if (sku == null)
+                {
+                    sku = new Sku
+                    {
+                        Skucode = "SKU-GENERAL",
+                        ProductName = "Hàng hóa tổng hợp",
+                        IsActive = true,
+                        CreatedAt = DateTime.Now
+                    };
+                    _context.Skus.Add(sku);
+                    await _context.SaveChangesAsync();
+                }
+
+                foreach (var item in request.Items)
+                {
+                    _context.OrderLines.Add(new OrderLine
+                    {
+                        OrderId = order.OrderId,
+                        Skuid = sku.Skuid,
+                        Quantity = item.Quantity > 0 ? item.Quantity : 1,
+                        WeightKg = item.WeightKg ?? 1m,
+                        UnitPrice = item.UnitPrice,
+                        LineTotal = item.UnitPrice.HasValue ? item.UnitPrice.Value * item.Quantity : null,
+                        ProductDesc = string.IsNullOrWhiteSpace(item.ProductName) ? "Hàng hóa khai báo" : item.ProductName
+                    });
+                }
+                await _context.SaveChangesAsync();
+            }
+
             return Ok(new
             {
                 success = true,

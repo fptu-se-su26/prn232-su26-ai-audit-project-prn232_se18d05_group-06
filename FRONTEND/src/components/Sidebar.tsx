@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { ROUTE_PATHS } from '../routes';
+import { NavLink, useNavigate } from 'react-router-dom'
+import { ROUTE_PATHS } from '../routes'
+import { clearAuthSession } from '../lib/authSession'
 
 interface MenuItem {
   label: string;
@@ -9,32 +9,50 @@ interface MenuItem {
   group: 'workspace' | 'operations' | 'inventory' | 'system';
 }
 
-const menuItems: MenuItem[] = [
-  { label: 'Dashboard', icon: 'dashboard', path: ROUTE_PATHS.WAREHOUSE_DASHBOARD, group: 'workspace' },
-  { label: 'Gate', icon: 'sensor_door', path: ROUTE_PATHS.WAREHOUSE_GATE_CHECKOUT, group: 'operations' },
-  { label: 'Import Goods', icon: 'input', path: ROUTE_PATHS.WAREHOUSE_IMPORT, group: 'operations' },
-  { label: 'Export Goods', icon: 'output', path: ROUTE_PATHS.WAREHOUSE_EXPORT, group: 'operations' },
-  { label: 'Transfer', icon: 'local_shipping', path: ROUTE_PATHS.WAREHOUSE_TRANSFER, group: 'operations' },
-  
-  { label: 'Inventory', icon: 'inventory_2', path: ROUTE_PATHS.WAREHOUSE_INVENTORY, group: 'inventory' },
-  { label: 'AI OCR Scan', icon: 'document_scanner', path: ROUTE_PATHS.WAREHOUSE_AI_OCR, group: 'inventory' },
-  { label: 'Audit & Check', icon: 'checklist', path: ROUTE_PATHS.WAREHOUSE_INVENTORY_AUDIT, group: 'inventory' },
-  { label: 'Stock Alerts', icon: 'notifications_active', path: ROUTE_PATHS.WAREHOUSE_STOCK_ALERTS, group: 'inventory' },
-  { label: 'Stock Ledger', icon: 'receipt_long', path: ROUTE_PATHS.WAREHOUSE_STOCK_LEDGER, group: 'inventory' },
-  { label: 'Write-off', icon: 'delete_sweep', path: ROUTE_PATHS.WAREHOUSE_WRITE_OFF, group: 'inventory' },
-  { label: 'SKU Registration', icon: 'qr_code_2', path: ROUTE_PATHS.WAREHOUSE_SKU_REGISTRATION, group: 'operations' },
-  { label: 'Reports', icon: 'assessment', path: ROUTE_PATHS.WAREHOUSE_REPORTS, group: 'inventory' },
+const Sidebar = () => {
+  const navigate = useNavigate()
+
+  const handleLogout = () => {
+    clearAuthSession()
+    navigate('/login', { replace: true })
+  }
+
+  return (
+  <aside className="fixed left-0 top-0 h-full w-[280px] bg-gradient-to-b from-[#191c1e] to-[#101214] text-white shadow-xl flex flex-col py-6 px-4 gap-4 z-50">
+    <div className="mb-8 px-2">
+      <h1 className="text-2xl font-black tracking-tight">SmartLog AI</h1>
+      <p className="text-sm text-slate-300/80">Warehouse Management</p>
+    </div>
 
   { label: 'Notifications', icon: 'notifications', path: ROUTE_PATHS.WAREHOUSE_NOTIFICATIONS, group: 'system' },
   { label: 'Settings', icon: 'settings', path: ROUTE_PATHS.WAREHOUSE_SETTINGS, group: 'system' },
 ];
 
-const groupLabels: Record<MenuItem['group'], string> = {
-  workspace: 'Workspace',
-  operations: 'Operations',
-  inventory: 'Inventory & AI',
-  system: 'System',
-};
+    <div className="mt-auto flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-2">
+      <div className="w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center overflow-hidden">
+        <img
+          className="w-full h-full object-cover"
+          alt="Warehouse supervisor"
+          src="https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=256&q=80"
+        />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-bold">Marcus Chen</p>
+        <p className="text-[10px] uppercase tracking-widest text-slate-400">Floor Manager</p>
+      </div>
+      <button
+        type="button"
+        onClick={handleLogout}
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-slate-300 transition hover:bg-red-500/15 hover:text-red-300"
+        title="Đăng xuất"
+        aria-label="Đăng xuất"
+      >
+        <span className="material-symbols-outlined text-[21px]">logout</span>
+      </button>
+    </div>
+  </aside>
+  )
+}
 
 const mobileItems = menuItems.filter((item) =>
   [ROUTE_PATHS.WAREHOUSE_DASHBOARD, ROUTE_PATHS.WAREHOUSE_GATE_CHECKOUT, ROUTE_PATHS.WAREHOUSE_INVENTORY, ROUTE_PATHS.WAREHOUSE_NOTIFICATIONS, ROUTE_PATHS.WAREHOUSE_SETTINGS].includes(item.path),

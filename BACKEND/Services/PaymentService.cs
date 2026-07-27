@@ -110,6 +110,15 @@ public class PaymentService : IPaymentService
         var total = ResolveInvoiceAmount(invoice);
         invoice.PaidAmount = confirmedPaid;
         invoice.Status = confirmedPaid >= total ? "PAID" : confirmedPaid > 0 ? "PARTIAL" : "PENDING";
+        if (invoice.Status == "PAID")
+        {
+            var order = await _context.ServiceOrders.FirstOrDefaultAsync(o => o.OrderId == invoice.OrderId, cancellationToken);
+            if (order != null)
+            {
+                order.Status = "CONFIRMED";
+                order.ConfirmedAt ??= DateTime.UtcNow;
+            }
+        }
         await _context.SaveChangesAsync(cancellationToken);
 
         var emailSent = false;

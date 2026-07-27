@@ -10,5 +10,6 @@ namespace BACKEND.Services
         Task<List<PaymentVoucherDto>> GetAvailableVouchersAsync(int orderId, int currentUserId);
         Task HandleWebhookAsync(Webhook webhook);
         Task<PayOsPaymentStatusDto> SyncReturnAsync(PayOsReturnSyncRequestDto request, int currentUserId);
+        Task<int> SynchronizePendingPaymentsAsync(CancellationToken cancellationToken = default);
     }
 }
