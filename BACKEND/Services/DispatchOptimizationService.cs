@@ -1,4 +1,4 @@
-﻿using BACKEND.DTOs;
+using BACKEND.DTOs;
 using BACKEND.Models;
 using Microsoft.EntityFrameworkCore;
 using System.Text.RegularExpressions;
@@ -103,6 +103,15 @@ public class DispatchOptimizationService : IDispatchOptimizationService
         var dockBusy = await _context.VehicleDockSessions.AnyAsync(s => s.DockId == dock.DockId && s.DockEndTime == null);
         if (dockBusy || string.Equals(dock.Status, "OCCUPIED", StringComparison.OrdinalIgnoreCase))
             return Fail("DOCK_OCCUPIED", "Dock is already occupied.");
+
+        // New requirement: LUỒNG 2 (Inbound / Supplier) must confirm goods before being assigned a dock
+        if (NormalizeServiceType(booking.BookingType) == "INBOUND")
+        {
+            if (booking.IsGoodsConfirmed != true)
+            {
+                return Fail("GOODS_NOT_CONFIRMED", "Cannot assign dock. Warehouse staff must confirm goods at the yard first.");
+            }
+        }
 
         var cargoType = ResolveCargoType(booking);
         if (!IsDockCompatible(dock, booking.BookingType, cargoType))

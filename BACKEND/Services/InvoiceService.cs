@@ -323,6 +323,104 @@ namespace BACKEND.Services
             }
         }
 
+        public async Task<bool> SendPaymentLinkEmailAsync(int invoiceId, string checkoutUrl, string? qrCodeBase64, decimal amount)
+        {
+            var invoice = await _context.Invoices
+                .Include(i => i.Customer)
+                .Include(i => i.Order)
+                .FirstOrDefaultAsync(i => i.InvoiceId == invoiceId);
+
+            if (invoice == null)
+            {
+                throw new KeyNotFoundException($"Invoice with ID {invoiceId} not found.");
+            }
+
+            var recipientEmail = invoice.Customer?.Email;
+            if (string.IsNullOrWhiteSpace(recipientEmail))
+            {
+                _logger.LogWarning("Cannot send payment link email for Invoice {InvoiceNo}: customer has no email.", invoice.InvoiceNo);
+                return false;
+            }
+
+            var total = invoice.TotalAmount ?? Math.Max(0, invoice.SubTotal - (invoice.DiscountAmt ?? 0) + (invoice.Vatamount ?? 0));
+
+            // PayOS returns QrCode as either:
+            //  - a base64 PNG string starting with "iVBORw..." (data URI ready), or
+            //  - a hosted image URL like "https://pay.payos.vn/..." (use directly).
+            // Some email clients (Gmail especially in strict mode) strip inline base64
+            // images, so we always emit an <img> with an http(s) src when possible and
+            // keep the base64 fallback for the rare case where PayOS hands us raw bytes.
+            string qrImageSrc;
+            if (string.IsNullOrWhiteSpace(qrCodeBase64))
+            {
+                qrImageSrc = string.Empty;
+            }
+            else if (qrCodeBase64.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                     || qrCodeBase64.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                qrImageSrc = qrCodeBase64;
+            }
+            else if (qrCodeBase64.StartsWith("data:image", StringComparison.OrdinalIgnoreCase))
+            {
+                qrImageSrc = qrCodeBase64;
+            }
+            else
+            {
+                // Treat as base64 PNG. Gmail-friendly workaround: link to a hosted copy
+                // would require us to upload somewhere; instead we use a CID attachment
+                // for reliable rendering. See _emailService.SendEmailWithQrAttachmentAsync.
+                qrImageSrc = $"data:image/png;base64,{qrCodeBase64}";
+            }
+
+            var qrBlock = !string.IsNullOrWhiteSpace(qrImageSrc)
+                ? $@"<div style='text-align: center; padding: 18px; background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px;'>
+                        <p style='margin: 0 0 10px 0; font-weight: 600; color: #2563eb;'>Quét mã QR bằng ứng dụng ngân hàng để thanh toán</p>
+                        <img src='{qrImageSrc}' alt='PayOS QR Code' width='220' height='220' style='display: inline-block; width: 220px; height: 220px; max-width: 220px; border-radius: 8px; border: 1px solid #e5e7eb;' />
+                        <p style='margin: 10px 0 0 0; font-size: 12px; color: #64748b;'>Nếu hình ảnh không hiển thị, vui lòng bấm nút bên dưới để mở trang PayOS.</p>
+                    </div>"
+                : string.Empty;
+
+            var subject = $"[SmartLog AI] Thông tin thanh toán đơn hàng {invoice.Order.OrderCode}";
+            var body = $@"
+<html>
+<body style='font-family: Arial, sans-serif; line-height: 1.6; color: #1f2937; background: #f8fafc; padding: 20px;'>
+    <div style='max-width: 680px; margin: 0 auto; background: #ffffff; padding: 24px; border: 1px solid #e5e7eb; border-radius: 14px;'>
+        <h2 style='color: #2563eb; margin-top: 0;'>SmartLog AI - Hướng dẫn thanh toán</h2>
+        <p>Xin chào <strong>{invoice.Customer.CompanyName}</strong>,</p>
+        <p>Đơn hàng <strong>{invoice.Order.OrderCode}</strong> của quý khách đã sẵn sàng thanh toán. Vui lòng hoàn tất thanh toán trong thời gian sớm nhất.</p>
+        <table style='width: 100%; border-collapse: collapse; margin: 20px 0;'>
+            <tr style='background-color: #f8fafc;'><td style='padding: 10px; border: 1px solid #e2e8f0; font-weight: bold;'>Mã đơn hàng</td><td style='padding: 10px; border: 1px solid #e2e8f0;'>{invoice.Order.OrderCode}</td></tr>
+            <tr><td style='padding: 10px; border: 1px solid #e2e8f0; font-weight: bold;'>Mã hóa đơn</td><td style='padding: 10px; border: 1px solid #e2e8f0;'>{invoice.InvoiceNo}</td></tr>
+            <tr style='background-color: #f8fafc;'><td style='padding: 10px; border: 1px solid #e2e8f0; font-weight: bold;'>Số tiền cần thanh toán</td><td style='padding: 10px; border: 1px solid #e2e8f0; color: #dc2626; font-size: 18px; font-weight: bold;'>{amount:N0} VND</td></tr>
+            <tr><td style='padding: 10px; border: 1px solid #e2e8f0; font-weight: bold;'>Hạn thanh toán</td><td style='padding: 10px; border: 1px solid #e2e8f0;'>{invoice.DueDate:dd/MM/yyyy}</td></tr>
+        </table>
+        {qrBlock}
+        <div style='margin-top: 22px; padding: 16px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px;'>
+            <p style='margin: 0 0 8px 0; font-weight: 600; color: #1d4ed8;'>Hoặc bấm nút bên dưới để mở trang thanh toán PayOS:</p>
+            <p style='text-align: center; margin: 12px 0;'>
+                <a href='{checkoutUrl}' style='display: inline-block; padding: 12px 28px; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #ffffff; text-decoration: none; border-radius: 10px; font-weight: bold;'>Thanh toán ngay với PayOS</a>
+            </p>
+            <p style='margin: 8px 0 0 0; font-size: 12px; color: #475569; word-break: break-all;'>Liên kết trực tiếp: {checkoutUrl}</p>
+        </div>
+        <p style='margin-top: 20px;'>Sau khi thanh toán thành công, SmartLog AI sẽ tự động gửi email xác nhận. Cảm ơn quý khách đã sử dụng dịch vụ.</p>
+        <p>Trân trọng,<br/><strong>SmartLog AI Team</strong></p>
+    </div>
+</body>
+</html>";
+
+            try
+            {
+                await _emailService.SendEmailAsync(recipientEmail, subject, body);
+                _logger.LogInformation("Payment link email sent to {Email} for invoice {InvoiceNo}.", recipientEmail, invoice.InvoiceNo);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to deliver payment link email for Invoice {InvoiceNo}.", invoice.InvoiceNo);
+                return false;
+            }
+        }
+
         public async Task<Invoice> RegenerateInvoicePdfAsync(int invoiceId)
         {
             var invoice = await _context.Invoices

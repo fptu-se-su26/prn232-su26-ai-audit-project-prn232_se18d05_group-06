@@ -15,6 +15,14 @@ namespace BACKEND.Services
             DateTime endTime, 
             string qrCodeBase64);
 
+        Task SendPickupAssignmentEmailAsync(
+            string driverEmail, 
+            string orderCode, 
+            string pickupAddress, 
+            string cargoType, 
+            decimal? weight, 
+            int? pallets);
+
         Task SendEmailAsync(string toEmail, string subject, string body);
 
         Task SendEmailWithAttachmentAsync(string toEmail, string subject, string body, byte[] attachmentBytes, string attachmentName);

@@ -20,6 +20,7 @@ namespace BACKEND.DTOs
         public string? InvoiceStatus { get; set; }
         public string? InvoicePdfPath { get; set; }
         public bool HasFeedback { get; set; }
+        public bool IsPaid { get; set; }
     }
 
     public class CustomerOrderTrackingResponse

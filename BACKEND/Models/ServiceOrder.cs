@@ -68,6 +68,10 @@ public partial class ServiceOrder
 
     public virtual User? CreatedByNavigation { get; set; }
 
+    public virtual Vehicle? AssignedVehicle { get; set; }
+
+    public virtual Driver? AssignedDriver { get; set; }
+
     public virtual Customer Customer { get; set; } = null!;
 
     public virtual Vehicle? AssignedVehicle { get; set; }

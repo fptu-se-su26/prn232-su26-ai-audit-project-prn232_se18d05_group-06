@@ -732,9 +732,6 @@ public partial class SmartLogAiContext : DbContext
             entity.Property(e => e.BinId).HasColumnName("BinID");
             entity.Property(e => e.InboundDate).HasDefaultValueSql("(CONVERT([date],getdate()))");
             entity.Property(e => e.Skuid).HasColumnName("SKUID");
-            entity.Property(e => e.RowVersion)
-                .IsRowVersion()
-                .IsConcurrencyToken();
 
             entity.HasOne(d => d.Bin).WithMany(p => p.Inventories)
                 .HasForeignKey(d => d.BinId)
@@ -1168,6 +1165,14 @@ public partial class SmartLogAiContext : DbContext
             entity.HasOne(d => d.CreatedByNavigation).WithMany(p => p.ServiceOrders)
                 .HasForeignKey(d => d.CreatedBy)
                 .HasConstraintName("FK__ServiceOr__Creat__6AEFE058");
+
+            entity.HasOne(d => d.AssignedVehicle).WithMany(p => p.ServiceOrders)
+                .HasForeignKey(d => d.AssignedVehicleId)
+                .HasConstraintName("FK_ServiceOrder_Vehicle");
+
+            entity.HasOne(d => d.AssignedDriver).WithMany(p => p.ServiceOrders)
+                .HasForeignKey(d => d.AssignedDriverId)
+                .HasConstraintName("FK_ServiceOrder_Driver");
 
             entity.HasOne(d => d.Customer).WithMany(p => p.ServiceOrders)
                 .HasForeignKey(d => d.CustomerId)

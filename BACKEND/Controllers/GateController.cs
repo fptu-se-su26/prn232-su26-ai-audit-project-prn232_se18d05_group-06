@@ -4,6 +4,8 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using BACKEND.Services;
 using BACKEND.DTOs;
+using BACKEND.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace BACKEND.Controllers
 {
@@ -13,11 +15,13 @@ namespace BACKEND.Controllers
     {
         private readonly IGateService _gateService;
         private readonly ILprService _lprService;
+        private readonly SmartLogAiContext _context;
 
-        public GateController(IGateService gateService, ILprService lprService)
+        public GateController(IGateService gateService, ILprService lprService, SmartLogAiContext context)
         {
             _gateService = gateService;
             _lprService = lprService;
+            _context = context;
         }
 
         // GET: api/gate/active-booking?search={search}
@@ -209,6 +213,26 @@ namespace BACKEND.Controllers
             {
                 return StatusCode(500, $"Internal server error: {ex.Message}");
             }
+        }
+
+        // POST: api/gate/bookings/{id}/confirm-goods
+        [HttpPost("bookings/{id}/confirm-goods")]
+        public async Task<IActionResult> ConfirmGoods(int id)
+        {
+            var booking = await _context.SlotBookings.FirstOrDefaultAsync(b => b.BookingId == id);
+            if (booking == null)
+            {
+                return NotFound(new { message = "Booking not found." });
+            }
+
+            booking.IsGoodsConfirmed = true;
+            await _context.SaveChangesAsync();
+
+            return Ok(new { 
+                message = "Goods confirmed successfully.", 
+                bookingId = booking.BookingId,
+                isGoodsConfirmed = booking.IsGoodsConfirmed 
+            });
         }
     }
 }

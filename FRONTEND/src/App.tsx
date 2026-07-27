@@ -38,17 +38,23 @@ import AdminSettings from '@features/admin/Settings';
 import AdminServiceFeedback from '@features/admin/ServiceFeedback';
 import TierManagementPage from './features/admin/tier/TierManagementPage';
 import MasterDataManagement from './features/admin/MasterDataManagement';
+import SkuRegistration from './features/admin/SkuRegistration';
+import SkuList from './features/admin/SkuList';
 import WarehouseDashboard from './features/warehouse/WarehouseDashboard';
 import WarehouseTransfer from './features/warehouse/WarehouseTransfer';
 import WarehouseInventory from './features/warehouse/Inventory';
 import WarehouseImport from './features/warehouse/ImportGoods';
 import WarehouseExport from './features/warehouse/ExportGoods';
 import WarehouseStockAlerts from './features/warehouse/StockAlerts';
+import DeadStockDashboard from './features/admin/DeadStockDashboard';
+import StockLedger from './features/admin/StockLedger';
 import WarehouseInventoryAudit from './features/warehouse/InventoryAudit';
 import WarehouseReports from './features/warehouse/Reports';
 import WarehouseNotifications from './features/warehouse/Notifications';
 import WarehouseSettings from './features/warehouse/Settings';
 import WarehouseAIOCR from './features/warehouse/AIOCRScan';
+import WriteOff from './features/warehouse/WriteOff';
+import WriteOffApproval from './features/admin/WriteOffApproval';
 import GateCheckoutDashboard from './features/warehouse/GateCheckoutDashboard';
 
 // Warehouse role pages (RoleID = 2)
@@ -133,6 +139,13 @@ const App: React.FC = () => {
         <Route path="/admin/tier-management" element={<RoleGuard allow={ADMIN_ROLES}><TierManagementPage /></RoleGuard>} />
         <Route path="/admin/vouchers" element={<RoleGuard allow={ADMIN_ROLES}><VoucherCenter /></RoleGuard>} />
         <Route path="/admin/warehouses" element={<RoleGuard allow={WAREHOUSE_ROLES}><AdminWarehouses /></RoleGuard>} />
+        <Route path="/admin/dead-stock-dashboard" element={<RoleGuard allow={ADMIN_ROLES}><DeadStockDashboard /></RoleGuard>} />
+        <Route path="/admin/write-off-approval" element={<RoleGuard allow={ADMIN_ROLES}><WriteOffApproval /></RoleGuard>} />
+        <Route path={ROUTE_PATHS.STOCK_LEDGER} element={<RoleGuard allow={ADMIN_ROLES}><StockLedger /></RoleGuard>} />
+        <Route path={ROUTE_PATHS.WAREHOUSE_STOCK_LEDGER} element={<RoleGuard allow={WAREHOUSE_ROLES}><StockLedger /></RoleGuard>} />
+        <Route path={ROUTE_PATHS.ADMIN_SKU} element={<RoleGuard allow={ADMIN_ROLES}><SkuRegistration audience="admin" /></RoleGuard>} />
+        <Route path={ROUTE_PATHS.ADMIN_SKU_REGISTRATION} element={<RoleGuard allow={ADMIN_ROLES}><SkuRegistration audience="admin" /></RoleGuard>} />
+        <Route path={ROUTE_PATHS.ADMIN_SKU_LIST} element={<RoleGuard allow={ADMIN_ROLES}><SkuList /></RoleGuard>} />
 
         {/* Warehouse Management (Admin + Warehouse roles only) */}
         <Route path={ROUTE_PATHS.WAREHOUSE_DASHBOARD} element={<RoleGuard allow={WAREHOUSE_ROLES}><WarehouseDashboard /></RoleGuard>} />
@@ -146,6 +159,8 @@ const App: React.FC = () => {
         <Route path={ROUTE_PATHS.WAREHOUSE_NOTIFICATIONS} element={<RoleGuard allow={WAREHOUSE_ROLES}><WarehouseNotifications /></RoleGuard>} />
         <Route path={ROUTE_PATHS.WAREHOUSE_SETTINGS} element={<RoleGuard allow={WAREHOUSE_ROLES}><WarehouseSettings /></RoleGuard>} />
         <Route path={ROUTE_PATHS.WAREHOUSE_AI_OCR} element={<RoleGuard allow={WAREHOUSE_ROLES}><WarehouseAIOCR /></RoleGuard>} />
+        <Route path={ROUTE_PATHS.WAREHOUSE_WRITE_OFF} element={<RoleGuard allow={WAREHOUSE_ROLES}><WriteOff /></RoleGuard>} />
+        <Route path={ROUTE_PATHS.WAREHOUSE_SKU_REGISTRATION} element={<RoleGuard allow={WAREHOUSE_ROLES}><SkuRegistration audience="warehouse" /></RoleGuard>} />
 
         {/* Others */}
         <Route path="/about" element={<AboutPage />} />
@@ -170,6 +185,7 @@ const App: React.FC = () => {
         <Route path="/warehouse/notifications" element={<WarehouseNotifications />} />
         <Route path="/warehouse/settings" element={<WarehouseSettings />} />
         <Route path="/warehouse/ai-ocr" element={<WarehouseAIOCR />} />
+        <Route path="/warehouse/write-off" element={<WriteOff />} />
         <Route path="/warehouse/gate-checkout" element={<GateCheckoutDashboard />} />
 
         {/* Catch-all redirect to Dispatcher */}

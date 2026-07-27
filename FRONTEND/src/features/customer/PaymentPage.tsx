@@ -166,7 +166,23 @@ const PaymentPage: React.FC = () => {
   };
 
   const syncReturn = async () => {
-    const payload = Object.fromEntries(searchParams.entries());
+    const rawCancel = searchParams.get('cancel');
+    const payload: Record<string, unknown> = {};
+    const numericOrderId = orderId ? Number(orderId) : NaN;
+    if (Number.isFinite(numericOrderId)) {
+      payload.orderId = numericOrderId;
+    }
+    const orderCodeParam = searchParams.get('orderCode') ?? searchParams.get('id');
+    if (orderCodeParam) {
+      payload.orderCode = orderCodeParam;
+    }
+    const code = searchParams.get('code');
+    if (code != null) payload.code = code;
+    const status = searchParams.get('status');
+    if (status != null) payload.status = status;
+    if (rawCancel != null) {
+      payload.cancel = rawCancel === 'true' || rawCancel === '1';
+    }
     const response = await api.post<PayOsPaymentStatus>('/payments/payos/sync-return', payload);
     setPaymentStatus(response.data);
     return response.data;
@@ -212,6 +228,7 @@ const PaymentPage: React.FC = () => {
         if (returnedFromPayOs) {
           const syncedStatus = await syncReturn();
           const successFromReturn =
+            normalizeStatus(syncedStatus?.paymentStatus) === 'CONFIRMED' ||
             normalizeStatus(syncedStatus?.paymentStatus) === 'PAID' ||
             normalizeStatus(syncedStatus?.invoiceStatus) === 'PAID' ||
             searchParams.get('code') === '00' ||

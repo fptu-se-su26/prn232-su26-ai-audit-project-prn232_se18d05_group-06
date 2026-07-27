@@ -8,6 +8,7 @@ interface AssignOrder {
 }
 
 interface AssignDriver {
+  id: number;
   name: string;
   avatar: string;
   rating: number;
@@ -39,6 +40,8 @@ const INITIAL_ASSIGN_VEHICLES: AssignVehicle[] = [
 interface AssignDispatcherTabProps {
   searchQuery: string;
   unassignedOrders: AssignOrder[];
+  assignDrivers: AssignDriver[];
+  assignVehicles: AssignVehicle[];
   selectedAssignOrder: AssignOrder | null;
   setSelectedAssignOrder: (order: AssignOrder | null) => void;
   selectedAssignDriver: AssignDriver | null;
@@ -54,6 +57,8 @@ interface AssignDispatcherTabProps {
 export const AssignDispatcherTab: React.FC<AssignDispatcherTabProps> = ({
   searchQuery,
   unassignedOrders,
+  assignDrivers,
+  assignVehicles,
   selectedAssignOrder,
   setSelectedAssignOrder,
   selectedAssignDriver,
@@ -229,12 +234,12 @@ export const AssignDispatcherTab: React.FC<AssignDispatcherTabProps> = ({
 
           <div className="p-4 border-b border-white/5 flex justify-between items-center bg-[#0a1e35]/50 select-none shrink-0">
             <h3 className="font-label-caps text-label-caps text-[#d4e4fa] font-bold text-[10.5px] tracking-wider uppercase">
-              Tài xế Sẵn sàng ({INITIAL_ASSIGN_DRIVERS.length})
+              Tài xế Sẵn sàng ({assignDrivers.length})
             </h3>
             <span className="material-symbols-outlined text-slate-400" style={{ fontSize: '18px' }}>radar</span>
           </div>
           <div className="flex-1 overflow-y-auto p-2 space-y-2">
-            {INITIAL_ASSIGN_DRIVERS.map((driver) => {
+            {assignDrivers.map((driver) => {
               const isSelected = selectedAssignDriver?.name === driver.name;
 
               return (
@@ -299,12 +304,12 @@ export const AssignDispatcherTab: React.FC<AssignDispatcherTabProps> = ({
 
           <div className="p-4 border-b border-white/5 flex justify-between items-center bg-[#0a1e35]/50 select-none shrink-0">
             <h3 className="font-label-caps text-label-caps text-[#d4e4fa] font-bold text-[10.5px] tracking-wider uppercase">
-              Phương tiện tại bãi ({INITIAL_ASSIGN_VEHICLES.length})
+              Phương tiện tại bãi ({assignVehicles.length})
             </h3>
             <span className="material-symbols-outlined text-slate-400" style={{ fontSize: '18px' }}>local_shipping</span>
           </div>
           <div className="flex-1 overflow-y-auto p-2 space-y-2">
-            {INITIAL_ASSIGN_VEHICLES.map((vehicle) => {
+            {assignVehicles.map((vehicle) => {
               const isSelected = selectedAssignVehicle?.id === vehicle.id;
 
               return (

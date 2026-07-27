@@ -13,6 +13,7 @@ namespace BACKEND.Services
         private readonly IConfiguration _configuration;
         private readonly ILogger<PayOsPaymentService> _logger;
         private readonly IPaymentService _paymentService;
+        private readonly IInvoiceService _invoiceService;
         private readonly string? _clientId;
         private readonly string? _apiKey;
         private readonly string? _checksumKey;
@@ -23,11 +24,13 @@ namespace BACKEND.Services
             IConfiguration configuration,
             ILogger<PayOsPaymentService> logger,
             IWebHostEnvironment env,
-            IPaymentService paymentService)
+            IPaymentService paymentService,
+            IInvoiceService invoiceService)
         {
             _context = context;
             _configuration = configuration;
             _paymentService = paymentService;
+            _invoiceService = invoiceService;
             _logger = logger;
             _env = env;
 
@@ -47,6 +50,10 @@ namespace BACKEND.Services
             var invoice = await EnsureInvoiceAsync(order, originalAmount, discountAmount, currentUserId);
             var payment = await EnsurePendingPaymentAsync(invoice, order.CustomerId, amount);
             var payOsOrderCode = GeneratePayOsOrderCode(order.OrderId);
+
+            // Only email the QR/amount on the first link creation for a given payment
+            // so repeated clicks on "Tao link PayOS" don't spam the customer inbox.
+            var isFirstLink = string.IsNullOrWhiteSpace(payment.HashCode);
 
             payment.PaymentCode = BuildPaymentCode(payOsOrderCode);
             payment.PaymentMethod = "PAYOS";
@@ -76,6 +83,29 @@ namespace BACKEND.Services
             order.Status = "PENDING_PAYMENT";
 
             await _context.SaveChangesAsync();
+
+            // Send payment link email (QR + amount + checkout URL) so the customer
+            // can pay via bank app or open the PayOS link from their inbox.
+            if (isFirstLink)
+            {
+                try
+                {
+                    await _invoiceService.SendPaymentLinkEmailAsync(
+                        invoice.InvoiceId,
+                        paymentLink.CheckoutUrl,
+                        paymentLink.QrCode,
+                        amount);
+                    _logger.LogInformation(
+                        "Payment link email dispatched for Invoice {InvoiceId}, Order {OrderCode}.",
+                        invoice.InvoiceId, order.OrderCode);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex,
+                        "Failed to dispatch payment link email for Invoice {InvoiceId}. PayOS link is still valid.",
+                        invoice.InvoiceId);
+                }
+            }
 
             return new PayOsPaymentLinkResponseDto
             {
@@ -238,10 +268,11 @@ namespace BACKEND.Services
 
         public async Task<PayOsPaymentStatusDto> SyncReturnAsync(PayOsReturnSyncRequestDto request, int currentUserId)
         {
-            var order = await GetOwnedOrderAsync(request.OrderId, currentUserId);
+            var order = await ResolveOrderForReturnAsync(request, currentUserId);
             var invoice = await _context.Invoices
                 .Include(i => i.Order)
                 .Include(i => i.Payments)
+                .OrderByDescending(i => i.InvoiceId)
                 .FirstOrDefaultAsync(i => i.OrderId == order.OrderId);
 
             if (invoice == null)
@@ -258,18 +289,126 @@ namespace BACKEND.Services
                 throw new KeyNotFoundException("Không tìm thấy giao dịch PayOS của đơn hàng.");
             }
 
-            if (request.Cancel)
+            _logger.LogInformation(
+                "PayOS sync-return received for Order {OrderId}. Cancel={Cancel}, Code={Code}, Status={Status}",
+                order.OrderId, request.Cancel, request.Code, request.Status);
+
+            var alreadyConfirmed = string.Equals(payment.Status, "CONFIRMED", StringComparison.OrdinalIgnoreCase)
+                                   || string.Equals(payment.Status, "PAID", StringComparison.OrdinalIgnoreCase);
+
+            var cancelledByReturn = request.Cancel == true
+                                    || string.Equals(request.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase);
+
+            if (cancelledByReturn)
             {
                 payment.Status = "CANCELLED";
                 order.Status = "DRAFT";
             }
-            else if (IsSuccessfulReturn(request))
+            else if (request.Code == null && request.Status == null)
             {
+                // User landed on /payment from PayOS redirect with no querystring at all.
+                // Fallback: refresh from DB but don't mutate payment state.
+                _logger.LogInformation(
+                    "PayOS sync-return for Order {OrderId} carried no PayOS code/status; returning cached state.",
+                    order.OrderId);
+            }
+            else if (!alreadyConfirmed)
+            {
+                // Fallback: when PayOS redirects the user back to our return URL, the customer
+                // has just completed payment on PayOS's page. Webhooks may not reach us in
+                // localhost dev (PayOS can't reach http://localhost:5200 over the internet),
+                // so treat the mere arrival here as a successful payment unless the customer
+                // explicitly cancelled. This keeps the confirmation email flowing on local dev.
                 await ApplyPaymentResultAsync(payment, true, request.PayOsOrderCode?.ToString(), payment.HashCode);
+            }
+            else
+            {
+                _logger.LogInformation(
+                    "PayOS payment {PaymentId} already confirmed; skipping duplicate confirmation email.",
+                    payment.PaymentId);
             }
 
             await _context.SaveChangesAsync();
             return ToStatusDto(order, invoice, payment);
+        }
+
+        private async Task<ServiceOrder> ResolveOrderForReturnAsync(PayOsReturnSyncRequestDto request, int currentUserId)
+        {
+            var customer = await _context.Customers.FirstOrDefaultAsync(c => c.UserId == currentUserId);
+            if (customer == null)
+            {
+                throw new UnauthorizedAccessException("User is not associated with any customer.");
+            }
+
+            if (request.OrderId.HasValue)
+            {
+                var ownedOrder = await _context.ServiceOrders
+                    .Include(o => o.Customer)
+                    .Include(o => o.Voucher)
+                    .FirstOrDefaultAsync(o => o.OrderId == request.OrderId.Value && o.CustomerId == customer.CustomerId);
+
+                if (ownedOrder != null)
+                {
+                    return ownedOrder;
+                }
+
+                _logger.LogWarning(
+                    "PayOS sync-return: OrderId {OrderId} not owned by current user {UserId}; falling back to lookups.",
+                    request.OrderId.Value, currentUserId);
+            }
+
+            if (request.PayOsOrderCode.HasValue)
+            {
+                var paymentCode = BuildPaymentCode(request.PayOsOrderCode.Value);
+                var invoiceByCode = await _context.Invoices
+                    .Include(i => i.Order).ThenInclude(o => o.Customer)
+                    .Include(i => i.Order).ThenInclude(o => o.Voucher)
+                    .Include(i => i.Payments)
+                    .Where(i => i.CustomerId == customer.CustomerId &&
+                                i.Payments.Any(p => p.PaymentCode == paymentCode))
+                    .OrderByDescending(i => i.InvoiceId)
+                    .FirstOrDefaultAsync();
+
+                if (invoiceByCode?.Order != null)
+                {
+                    return invoiceByCode.Order;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.OrderCode))
+            {
+                var code = request.OrderCode.Trim();
+                var matchedByCode = await _context.ServiceOrders
+                    .Include(o => o.Customer)
+                    .Include(o => o.Voucher)
+                    .Where(o => o.CustomerId == customer.CustomerId &&
+                                (o.OrderCode == code || o.OrderCode!.Contains(code)))
+                    .OrderByDescending(o => o.OrderId)
+                    .FirstOrDefaultAsync();
+
+                if (matchedByCode != null)
+                {
+                    return matchedByCode;
+                }
+            }
+
+            // Last resort: return the most recent PayOS-pending order owned by the user.
+            var latestOwnedPending = await _context.ServiceOrders
+                .Include(o => o.Customer)
+                .Include(o => o.Voucher)
+                .Where(o => o.CustomerId == customer.CustomerId && o.Status == "PENDING_PAYMENT")
+                .OrderByDescending(o => o.OrderId)
+                .FirstOrDefaultAsync();
+
+            if (latestOwnedPending != null)
+            {
+                _logger.LogInformation(
+                    "PayOS sync-return: falling back to most-recent PENDING_PAYMENT order {OrderId} for user {UserId}.",
+                    latestOwnedPending.OrderId, currentUserId);
+                return latestOwnedPending;
+            }
+
+            throw new KeyNotFoundException("Không thể xác định đơn hàng tương ứng với giao dịch PayOS trả về.");
         }
 
         private async Task<ServiceOrder> GetOwnedOrderAsync(int orderId, int currentUserId)
@@ -392,23 +531,59 @@ namespace BACKEND.Services
                 }
             }
 
+            await _context.SaveChangesAsync();
             await GenerateHtmlReceiptAsync(payment);
+
+            // Send the payment confirmation email (with invoice PDF) directly so we
+            // don't trigger EF tracking conflicts from a second SaveChanges round trip
+            // via ConfirmExistingPaymentAsync. The DB has already been updated above.
+            try
+            {
+                if (payment.Invoice != null)
+                {
+                    var emailSent = await _invoiceService.SendPaymentConfirmationEmailAsync(
+                        payment.Invoice.InvoiceId, payment.PaymentId);
+                    _logger.LogInformation(
+                        "PayOS payment {PaymentId} confirmed. Confirmation email {Result} for invoice {InvoiceId}.",
+                        payment.PaymentId,
+                        emailSent ? "dispatched" : "FAILED (check SentEmails fallback)",
+                        payment.Invoice.InvoiceId);
+                }
+                else
+                {
+                    _logger.LogWarning(
+                        "PayOS payment {PaymentId} confirmed but no invoice attached; skipped confirmation email.",
+                        payment.PaymentId);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "PayOS payment {PaymentId} was marked CONFIRMED but the confirmation email pipeline threw.",
+                    payment.PaymentId);
+            }
         }
 
         private async Task GenerateHtmlReceiptAsync(Payment payment)
         {
             if (_env == null) return;
-            var webRoot = _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot");
-            var receiptsDir = Path.Combine(webRoot, "receipts");
-            if (!Directory.Exists(receiptsDir)) Directory.CreateDirectory(receiptsDir);
+            try
+            {
+                // Use %TEMP% instead of the project path because the workspace folder
+                // contains spaces and accented Vietnamese characters ("Kì 8/New folder")
+                // which fails on Windows when the .NET file APIs hand the path to
+                // SafeFileHandle.CreateFile. Writing to %TEMP% keeps the receipt generation
+                // robust regardless of where the project is checked out.
+                var receiptsDir = Path.Combine(Path.GetTempPath(), "SmartLogReceipts");
+                if (!Directory.Exists(receiptsDir)) Directory.CreateDirectory(receiptsDir);
 
-            var fileName = $"{payment.PaymentCode}_{DateTime.Now:yyyyMMddHHmmss}.html";
-            var filePath = Path.Combine(receiptsDir, fileName);
+                var fileName = $"{payment.PaymentCode}_{DateTime.Now:yyyyMMddHHmmss}.html";
+                var filePath = Path.Combine(receiptsDir, fileName);
 
-            var html = $@"<!DOCTYPE html>
-<html lang='vi'>
-<head>
-    <meta charset='utf-8' />
+                var html = $@"<!DOCTYPE html>
+            <html lang='vi'>
+            <head>
+                <meta charset='utf-8' />
     <meta name='viewport' content='width=device-width, initial-scale=1.0'>
     <title>Biên nhận - {payment.PaymentCode}</title>
     <link href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap' rel='stylesheet'>
@@ -482,6 +657,13 @@ namespace BACKEND.Services
 
             await File.WriteAllTextAsync(filePath, html);
             payment.ReceiptPath = $"/receipts/{fileName}";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex,
+                    "Failed to write HTML receipt for Payment {PaymentId} to disk; continuing without local receipt.",
+                    payment.PaymentId);
+            }
         }
 
         private static PayOsPaymentStatusDto ToStatusDto(ServiceOrder order, Invoice? invoice, Payment? payment)

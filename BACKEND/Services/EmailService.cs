@@ -275,6 +275,36 @@ namespace BACKEND.Services
             }
         }
 
+        public async Task SendPickupAssignmentEmailAsync(
+            string driverEmail, 
+            string orderCode, 
+            string pickupAddress, 
+            string cargoType, 
+            decimal? weight, 
+            int? pallets)
+        {
+            var emailHtmlBody = $@"
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset='utf-8' />
+    <title>Phân công lấy hàng - SmartLog AI</title>
+</head>
+<body>
+    <h2>Phân công lấy hàng mới</h2>
+    <p>Bạn vừa được phân công lấy hàng cho đơn <strong>{orderCode}</strong>.</p>
+    <ul>
+        <li><strong>Địa chỉ lấy hàng:</strong> {pickupAddress}</li>
+        <li><strong>Loại hàng:</strong> {cargoType}</li>
+        <li><strong>Khối lượng:</strong> {weight} kg</li>
+        <li><strong>Số lượng pallet:</strong> {pallets}</li>
+    </ul>
+    <p>Vui lòng đến đúng địa chỉ và kiểm tra kỹ thông tin hàng hóa trước khi nhận.</p>
+</body>
+</html>";
+            await SendEmailAsync(driverEmail, $"[SmartLog AI] Phân công lấy hàng - Đơn: {orderCode}", emailHtmlBody);
+        }
+
         public async Task SendEmailAsync(string toEmail, string subject, string body)
         {
             var host = _configuration["EmailSettings:SmtpHost"];
@@ -321,13 +351,15 @@ namespace BACKEND.Services
             {
                 _logger.LogError(
                     ex,
-                    "SMTP authentication failed for {User}. Gmail requires a valid App Password with 2-Step Verification enabled.",
+                    "SMTP authentication failed for {User}. Gmail requires a valid App Password with 2-Step Verification enabled. Falling back to local file.",
                     user);
+                await WriteEmailFallbackAsync(toEmail, subject, body, attachmentBytes: null, attachmentName: null);
                 throw;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to send email to {To}", toEmail);
+                _logger.LogError(ex, "Failed to send email to {To}. Falling back to local file.", toEmail);
+                await WriteEmailFallbackAsync(toEmail, subject, body, attachmentBytes: null, attachmentName: null);
                 throw;
             }
         }
@@ -368,7 +400,6 @@ namespace BACKEND.Services
                 };
                 mailMessage.To.Add(toEmail);
 
-                // Add PDF attachment
                 using var stream = new MemoryStream(attachmentBytes);
                 var attachment = new Attachment(stream, attachmentName, "application/pdf");
                 mailMessage.Attachments.Add(attachment);
@@ -378,8 +409,42 @@ namespace BACKEND.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to send email with attachment to {To}", toEmail);
+                _logger.LogError(ex, "Failed to send email with attachment to {To}. Falling back to local file.", toEmail);
+                await WriteEmailFallbackAsync(toEmail, subject, body, attachmentBytes, attachmentName);
                 throw;
+            }
+        }
+
+        private async Task WriteEmailFallbackAsync(string toEmail, string subject, string body, byte[]? attachmentBytes, string? attachmentName)
+        {
+            try
+            {
+                var projectRoot = AppDomain.CurrentDomain.BaseDirectory;
+                var binIndex = projectRoot.IndexOf("bin", StringComparison.OrdinalIgnoreCase);
+                if (binIndex >= 0)
+                {
+                    projectRoot = projectRoot.Substring(0, binIndex);
+                }
+                var fallbackDir = Path.Combine(projectRoot, "SentEmails");
+                if (!Directory.Exists(fallbackDir))
+                {
+                    Directory.CreateDirectory(fallbackDir);
+                }
+                var safeSubject = string.Join("_", subject.Split(Path.GetInvalidFileNameChars()));
+                if (safeSubject.Length > 80) safeSubject = safeSubject[..80];
+                var filePath = Path.Combine(fallbackDir, $"{DateTime.UtcNow:yyyyMMdd_HHmmss}_{safeSubject}.html");
+                var content = $"<!-- To: {toEmail} -->\n<!-- Subject: {subject} -->\n<!-- SentAt: {DateTime.UtcNow:o} -->\n{body}";
+                await File.WriteAllTextAsync(filePath, content);
+                if (attachmentBytes != null && !string.IsNullOrEmpty(attachmentName))
+                {
+                    var attachmentPath = Path.Combine(fallbackDir, $"{DateTime.UtcNow:yyyyMMdd_HHmmss}_{attachmentName}");
+                    await File.WriteAllBytesAsync(attachmentPath, attachmentBytes);
+                }
+                _logger.LogInformation("[FALLBACK] Email written to {FilePath}", filePath);
+            }
+            catch (Exception fallbackEx)
+            {
+                _logger.LogError(fallbackEx, "Failed to write email fallback file.");
             }
         }
     }

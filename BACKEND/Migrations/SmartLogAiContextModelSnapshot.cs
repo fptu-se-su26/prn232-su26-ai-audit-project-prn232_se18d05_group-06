@@ -2554,6 +2554,9 @@ namespace BACKEND.Migrations
                         .HasColumnType("int")
                         .HasColumnName("DriverID");
 
+                    b.Property<bool?>("IsGoodsConfirmed")
+                        .HasColumnType("bit");
+
                     b.Property<int?>("OrderId")
                         .HasColumnType("int")
                         .HasColumnName("OrderID");
@@ -5107,6 +5110,8 @@ namespace BACKEND.Migrations
                 {
                     b.Navigation("GateLogs");
 
+                    b.Navigation("ServiceOrders");
+
                     b.Navigation("SlotBookings");
 
                     b.Navigation("Vehicles");
@@ -5275,6 +5280,8 @@ namespace BACKEND.Migrations
             modelBuilder.Entity("BACKEND.Models.Vehicle", b =>
                 {
                     b.Navigation("GateLogs");
+
+                    b.Navigation("ServiceOrders");
 
                     b.Navigation("SlotBookings");
 

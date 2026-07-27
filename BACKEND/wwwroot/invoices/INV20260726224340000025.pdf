@@ -1,0 +1,116 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+5 0 obj
+<< /Length 2117 >>
+stream
+BT
+/F1 9 Tf
+36 806 Td
+(SMARTLOG AI - LOGISTICS INVOICE) Tj
+0 -14 Td
+(--------------------------------------------------) Tj
+0 -14 Td
+(Invoice Number : INV20260726224340000025) Tj
+0 -14 Td
+(Order Code     : SO20260726224339) Tj
+0 -14 Td
+(Issue Date     : 26/07/2026) Tj
+0 -14 Td
+(Due Date       : 29/07/2026) Tj
+0 -14 Td
+() Tj
+0 -14 Td
+(SMARTLOG AI INFORMATION:) Tj
+0 -14 Td
+(  SmartLog AI - Warehouse Management) Tj
+0 -14 Td
+(  Address: Tan Binh District, Ho Chi Minh City) Tj
+0 -14 Td
+(  Email  : smartlogai2026@gmail.com) Tj
+0 -14 Td
+() Tj
+0 -14 Td
+(CUSTOMER BILL TO:) Tj
+0 -14 Td
+(  Company : Hai Quan Hoang) Tj
+0 -14 Td
+(  Contact : Hai Quan Hoang) Tj
+0 -14 Td
+(  Address : N/A) Tj
+0 -14 Td
+(  Tax Code: N/A) Tj
+0 -14 Td
+() Tj
+0 -14 Td
+(SERVICE CHARGES:) Tj
+0 -14 Td
+(  Charge                    |     Amount \(VND\)) Tj
+0 -14 Td
+(  --------------------------------------------------) Tj
+0 -14 Td
+(  --------------------------------------------------) Tj
+0 -14 Td
+(  Subtotal                  |            2,000) Tj
+0 -14 Td
+(  Discount                  |                0) Tj
+0 -14 Td
+(  VAT \(0%\)                  |                0) Tj
+0 -14 Td
+(  --------------------------------------------------) Tj
+0 -14 Td
+(  TOTAL AMOUNT              |            2,000) Tj
+0 -14 Td
+(  --------------------------------------------------) Tj
+0 -14 Td
+() Tj
+0 -14 Td
+(PAYMENT / VIETQR INFORMATION:) Tj
+0 -14 Td
+(  Bank          : MB Bank - Ngan hang TMCP Quan doi) Tj
+0 -14 Td
+(  Account Name  : VU LE DUY) Tj
+0 -14 Td
+(  Account No    : VQRQAKJRY6534) Tj
+0 -14 Td
+(  Amount        : 2,000 VND) Tj
+0 -14 Td
+(  Content       : SmartLog INV20260726224340000025) Tj
+0 -14 Td
+(  QR Link       :) Tj
+0 -14 Td
+(  https://img.vietqr.io/image/MB-VQRQAKJRY6534-compact2.png?amount=2000&addInfo=SmartLog%20INV20260726224340000025&accountName=VU%20LE%20DUY) Tj
+0 -14 Td
+() Tj
+0 -14 Td
+(Please use the exact transfer content above so SmartLog AI can reconcile payment automatically.) Tj
+0 -14 Td
+(Thank you for choosing SmartLog AI.) Tj
+0 -14 Td
+ET
+
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000010 00000 n 
+0000000062 00000 n 
+0000000122 00000 n 
+0000000251 00000 n 
+0000000322 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+2494
+%%EOF

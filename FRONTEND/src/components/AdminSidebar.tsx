@@ -15,6 +15,9 @@ const menuItems: MenuItem[] = [
   { label: 'Role & Permission', icon: 'admin_panel_settings', path: '/admin/role-permission', group: 'system' },
   { label: 'Orders', icon: 'inventory_2', path: '/admin/orders', group: 'operations' },
   { label: 'Warehouses', icon: 'warehouse', path: '/admin/warehouses', group: 'operations' },
+  { label: 'Stock Alerts', icon: 'notification_important', path: '/warehouse/stock-alerts', group: 'operations' },
+  { label: 'Write-off Approval', icon: 'task_alt', path: '/admin/write-off-approval', group: 'operations' },
+  { label: 'Stock Ledger', icon: 'receipt_long', path: '/admin/stock-ledger', group: 'operations' },
   { label: 'Fleet Map', icon: 'map', path: '/admin/fleet-map', group: 'operations' },
   { label: 'Finance', icon: 'payments', path: '/admin/finance', group: 'operations' },
   { label: 'BI Analytics', icon: 'analytics', path: '/admin/analytics', group: 'intelligence' },
@@ -25,6 +28,8 @@ const menuItems: MenuItem[] = [
   { label: 'Notifications', icon: 'notifications', path: '/admin/notifications', group: 'system' },
   { label: 'Audit Logs', icon: 'history', path: '/admin/audit-log', group: 'system' },
   { label: 'Master Data', icon: 'database', path: '/admin/master-data', group: 'system' },
+  { label: 'SKU Registration', icon: 'qr_code_2', path: ROUTE_PATHS.ADMIN_SKU_REGISTRATION, group: 'operations' },
+  { label: 'SKU List', icon: 'inventory_2', path: ROUTE_PATHS.ADMIN_SKU_LIST, group: 'operations' },
   { label: 'Settings', icon: 'settings', path: '/admin/settings', group: 'system' },
 
 ];

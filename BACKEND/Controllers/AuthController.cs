@@ -93,7 +93,26 @@ namespace BACKEND.Controllers
             var user = await _context.Users.Include(u => u.Role)
                 .FirstOrDefaultAsync(u => u.Username == request.Username);
 
-            if (user == null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
+            if (user == null)
+            {
+                return Unauthorized(new { Message = "Invalid username or password" });
+            }
+
+            // Safely verify password; treat missing/invalid hash as failed login rather than 500.
+            bool passwordValid = false;
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(user.PasswordHash))
+                {
+                    passwordValid = BCrypt.Net.BCrypt.Verify(request.Password ?? string.Empty, user.PasswordHash);
+                }
+            }
+            catch (BCrypt.Net.SaltParseException)
+            {
+                passwordValid = false;
+            }
+
+            if (!passwordValid)
             {
                 return Unauthorized(new { Message = "Invalid username or password" });
             }

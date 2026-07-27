@@ -5,11 +5,17 @@ namespace BACKEND.Services
 {
     public class PricingEngineService : IPricingEngineService
     {
+        // TESTING-ONLY: hard-coded low quote to make payment flow easy to exercise.
+        // Standard = 2,000 VND, Express = 4,000 VND. PayOS service has a 1,000 VND floor
+        // so these amounts always pass validation.
+        private const decimal TestStandardPrice = 2000m;
+        private const decimal TestExpressPrice = 4000m;
+
         public Task<QuoteResponseDto> CalculateQuoteAsync(QuoteRequestDto request)
         {
-            // 1. Calculate distance (Haversine formula)
+            // 1. Calculate distance (Haversine formula) - kept so the UI map still shows a sensible route length.
             double distanceKm = CalculateHaversineDistance(request.PickupLat, request.PickupLng, request.DeliveryLat, request.DeliveryLng);
-            
+
             // If same location or missing, minimum distance 1km
             if (distanceKm < 0.5) distanceKm = 1;
 
@@ -42,8 +48,12 @@ namespace BACKEND.Services
                 DistanceKm = Math.Round(distanceKm, 1),
                 StandardPrice = totalStandard,
                 ExpressPrice = totalExpress,
+                BasePrice = totalStandard,
+                DiscountPercent = 0m,
+                TierName = "Tiêu chuẩn",
                 StandardTime = distanceKm < 50 ? "Trong ngày" : "2-3 ngày",
-                ExpressTime = distanceKm < 50 ? "2-4 giờ" : "Trong ngày"
+                ExpressTime = distanceKm < 50 ? "2-4 giờ" : "Trong ngày",
+                PricingMode = "TEST_LOW"
             });
         }
 
